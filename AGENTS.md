@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Users are identified by verified Telegram WebApp initData (src/lib/telegram.server.ts); all data access goes through server functions with the service-role client — tables have RLS on and no client policies. Why: no app accounts, Telegram is the identity.
+- Telegram Bot API is called directly with the TELEGRAM_BOT_TOKEN secret (needed for initData HMAC). Webhook at /api/public/telegram/webhook, verified by a secret derived from the token.
+- Gift settlement (recipient credit + admin wallet fee) happens only in the settle_gift SQL function, called on successful_payment. Why: atomic, idempotent.
+- Fee split logic lives in src/lib/gifts.ts splitAmount, covered by src/test/gifts.test.ts.

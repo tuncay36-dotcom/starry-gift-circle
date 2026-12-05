@@ -14,13 +14,105 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      admin_wallet: {
+        Row: {
+          balance: number
+          id: number
+        }
+        ComputedFields: never
+        Insert: {
+          balance?: number
+          id?: number
+        }
+        Update: {
+          balance?: number
+          id?: number
+        }
+        Relationships: []
+      }
+      gifts: {
+        Row: {
+          amount: number
+          charge_id: string | null
+          created_at: string
+          fee: number
+          gift_type: string
+          id: string
+          net: number
+          paid_at: string | null
+          recipient_id: number
+          sender_id: number
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          charge_id?: string | null
+          created_at?: string
+          fee: number
+          gift_type: string
+          id?: string
+          net: number
+          paid_at?: string | null
+          recipient_id: number
+          sender_id: number
+          status?: string
+        }
+        Update: {
+          amount?: number
+          charge_id?: string | null
+          created_at?: string
+          fee?: number
+          gift_type?: string
+          id?: string
+          net?: number
+          paid_at?: string | null
+          recipient_id?: number
+          sender_id?: number
+          status?: string
+        }
+        Relationships: []
+      }
+      players: {
+        Row: {
+          balance: number
+          created_at: string
+          first_name: string
+          in_pool: boolean
+          joined_pool_at: string | null
+          telegram_id: number
+          username: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          balance?: number
+          created_at?: string
+          first_name?: string
+          in_pool?: boolean
+          joined_pool_at?: string | null
+          telegram_id: number
+          username?: string | null
+        }
+        Update: {
+          balance?: number
+          created_at?: string
+          first_name?: string
+          in_pool?: boolean
+          joined_pool_at?: string | null
+          telegram_id?: number
+          username?: string | null
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      settle_gift: {
+        Args: { _charge_id: string; _gift_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never

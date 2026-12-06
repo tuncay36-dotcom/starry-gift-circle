@@ -118,7 +118,7 @@ export function GameApp({ screen }: { screen: Screen }) {
   const requests = useQuery({
     queryKey: ["admin", initData],
     queryFn: () => requestsFn({ data: { initData: initData ?? "" } }),
-    enabled: Boolean(admin && state.data?.isAdmin),
+    enabled: Boolean(admin ? state.data?.isAdmin : false),
     refetchInterval: 15000,
   });
 
@@ -341,5 +341,5 @@ export function GameApp({ screen }: { screen: Screen }) {
           <span>GameLevel</span>
         </Link>
         <div className="flex items-center gap-2">
-          {s.vip && (
+          {s.vip ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs font-medium text-amber-300">

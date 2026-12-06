@@ -324,7 +324,8 @@ export function GameApp({ screen }: { screen: Screen }) {
     setTimeout(() => setCopied(false), 2000);
   }
 
-  const xp = s.xp + pendingXp * (s.vip || s.boosted ? 2 : 1);
+  const mult = s.vip || s.boosted ? 2 : 1;
+  const xp = s.xp + pendingXp * mult;
   const level = levelOf(xp);
   const titles: Record<Screen, [string, string]> = {
     play: ["Your next level", "starts with a tap."],
@@ -333,15 +334,15 @@ export function GameApp({ screen }: { screen: Screen }) {
     store: ["Make every", "tap count."],
   };
 
-  return (
-    <main className="game-shell min-h-screen bg-slate-950 text-white pb-24">
-      <Toaster />
-      <header className="app-header flex items-center justify-between px-4 py-3 border-b border-white/10">
-        <Link to="/" className="brand flex items-center gap-2 font-bold">
-          <Gem className="w-5 h-5 text-cyan-400" />
-          <span>GameLevel</span>
-        </Link>
-        <div className="flex items-center gap-2">
-          <span
-            className={
-              s.vip
+  const showAdmin = Boolean(admin && s.isAdmin);
+  const vipBadgeClass = s.vip
+    ? "inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs font-medium text-amber-300"
+    : "hidden";
+  const adminBtnClass = s.isAdmin
+    ? "rounded-lg bg-purple-600/30 p-1.5 text-purple-300 hover:bg-purple-600/50"
+    : "hidden";
+  const previewClass =
+    checked && !initData
+      ? "mx-4 mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200"
+      : "hidden";
+  const adminSecClass = showAdmin ? "px-4 space-y-4" : "hidden";

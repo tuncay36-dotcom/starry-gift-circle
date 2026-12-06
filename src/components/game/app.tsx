@@ -34,6 +34,7 @@ import {
 } from "@/lib/rewards.functions";
 
 export type Screen = "play" | "wheel" | "rewards" | "store";
+
 type WebApp = {
   initData: string;
   ready: () => void;
@@ -341,5 +342,6 @@ export function GameApp({ screen }: { screen: Screen }) {
           <span>GameLevel</span>
         </Link>
         <div className="flex items-center gap-2">
-          {s.vip ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs font-medium text-amber-300">
+          <span
+            className={
+              s.vip

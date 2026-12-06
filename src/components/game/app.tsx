@@ -356,4 +356,4 @@ export function GameApp({ screen }: { screen: Screen }) {
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs text-amber-300">
               <Crown className="w-3.5 h-3.5" /> VIP
             </span>
-          ) : null}
+          <nav className="fixed bottom-0 inset-x-0 z-50 flex items-center justify-around border-t border-white/10 bg-slate-950 py-2.5">

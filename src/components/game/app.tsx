@@ -510,7 +510,16 @@ export function GameApp({ screen }: { screen: Screen }) {
           ) : null}
         </div>
       ) : null}
-
       <nav className="fixed bottom-0 inset-x-0 z-50 flex justify-around bg-slate-950 py-2.5">
+        <Link to="/" className="text-xs text-cyan-400">Play</Link>
+        <Link to="/wheel" className="text-xs text-slate-400">Wheel</Link>
+        <Link to="/rewards" className="text-xs text-slate-400">Rewards</Link>
+        <Link to="/store" className="text-xs text-slate-400">Store</Link>
+      </nav>
+    </main>
+  );
+}
+
+      
 
     

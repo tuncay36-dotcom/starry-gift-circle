@@ -116,10 +116,12 @@ export function GameApp({ screen }: { screen: Screen }) {
     retry: 1,
   });
 
+  const canAdmin = Boolean(admin ? state.data?.isAdmin : false);
+
   const requests = useQuery({
     queryKey: ["admin", initData],
     queryFn: () => requestsFn({ data: { initData: initData ?? "" } }),
-    enabled: Boolean(admin ? state.data?.isAdmin : false),
+    enabled: canAdmin,
     refetchInterval: 15000,
   });
 
@@ -218,7 +220,10 @@ export function GameApp({ screen }: { screen: Screen }) {
   useEffect(() => {
     if (!initData) return;
     const timer = setInterval(async () => {
-      if (busy.current || (!taps.current && !batch.current)) return;
+      if (busy.current) return;
+      if (!taps.current) {
+        if (!batch.current) return;
+      }
       busy.current = true;
       if (!batch.current) {
         batch.current = { id: crypto.randomUUID(), count: taps.current };
@@ -247,7 +252,9 @@ export function GameApp({ screen }: { screen: Screen }) {
   }, [initData, actionFn, qc]);
 
   function tap() {
-    if (!requireTelegram() || !state.data || taps.current >= 90) return;
+    if (!requireTelegram()) return;
+    if (!state.data) return;
+    if (taps.current >= 90) return;
     taps.current += 1;
     setPendingXp((p) => p + 1);
     telegram()?.HapticFeedback?.impactOccurred("light");
@@ -262,7 +269,8 @@ export function GameApp({ screen }: { screen: Screen }) {
   }
 
   async function spin() {
-    if (!requireTelegram() || spinning) return;
+    if (!requireTelegram()) return;
+    if (spinning) return;
     setSpinning(true);
     setWheelResult("");
     try {
@@ -324,7 +332,7 @@ export function GameApp({ screen }: { screen: Screen }) {
     setTimeout(() => setCopied(false), 2000);
   }
 
-  const mult = s.vip || s.boosted ? 2 : 1;
+  const mult = s.vip ? 2 : s.boosted ? 2 : 1;
   const xp = s.xp + pendingXp * mult;
   const level = levelOf(xp);
   const titles: Record<Screen, [string, string]> = {
@@ -334,15 +342,27 @@ export function GameApp({ screen }: { screen: Screen }) {
     store: ["Make every", "tap count."],
   };
 
-  const showAdmin = Boolean(admin && s.isAdmin);
+  let showAdmin = false;
+  if (admin) {
+    if (s.isAdmin) {
+      showAdmin = true;
+    }
+  }
+
+  let showPreview = false;
+  if (checked) {
+    if (!initData) {
+      showPreview = true;
+    }
+  }
+
+  let noSpins = false;
+  if (!s.freeSpin) {
+    if (s.paidSpins <= 0) {
+      noSpins = true;
+    }
+  }
+
   const vipBadgeClass = s.vip
     ? "inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs font-medium text-amber-300"
     : "hidden";
-  const adminBtnClass = s.isAdmin
-    ? "rounded-lg bg-purple-600/30 p-1.5 text-purple-300 hover:bg-purple-600/50"
-    : "hidden";
-  const previewClass =
-    checked && !initData
-      ? "mx-4 mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-200"
-      : "hidden";
-  const adminSecClass = showAdmin ? "px-4 space-y-4" : "hidden";

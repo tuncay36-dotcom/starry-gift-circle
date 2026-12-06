@@ -162,7 +162,7 @@ export function GameApp({ screen }: { screen: Screen }) {
       giftFn({ data: { initData: initData ?? "", giftId } }),
     onSuccess: (r) => {
       if ("error" in r) toast.error(r.error);
-      else invoice(r.link, `Gift sent to ${r.recipient}`);
+      else invoice(r.link, "Gift sent to " + r.recipient);
     },
     onError: error,
   });
@@ -185,7 +185,7 @@ export function GameApp({ screen }: { screen: Screen }) {
         },
       }),
     onSuccess: (r) => {
-      toast.success(`+${r.xp} XP claimed`);
+      toast.success("+" + r.xp + " XP claimed");
       void refresh();
     },
     onError: error,
@@ -283,8 +283,8 @@ export function GameApp({ screen }: { screen: Screen }) {
       ).matches;
       const animation = wheelRef.current?.animate(
         [
-          { transform: `rotate(${rotation.current}deg)` },
-          { transform: `rotate(${next}deg)` },
+          { transform: "rotate(" + rotation.current + "deg)" },
+          { transform: "rotate(" + next + "deg)" },
         ],
         {
           duration: motion ? 0 : 4200,
@@ -305,9 +305,12 @@ export function GameApp({ screen }: { screen: Screen }) {
 
   function invite() {
     if (!requireTelegram()) return;
-    const url = `https://t.me{encodeURIComponent(
-      `https://t.me{s.userId}`
-    )}&text=${encodeURIComponent("Join me on GameLevel 💎")}`;
+    const shareUrl = "https://t.me_" + s.userId;
+    const url =
+      "https://t.me" +
+      encodeURIComponent(shareUrl) +
+      "&text=" +
+      encodeURIComponent("Join me on GameLevel 💎");
     const wa = telegram();
     if (wa?.openTelegramLink) wa.openTelegramLink(url);
     else window.open(url, "_blank", "noopener,noreferrer");
@@ -340,5 +343,3 @@ export function GameApp({ screen }: { screen: Screen }) {
         <div className="flex items-center gap-2">
           {s.vip && (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-xs font-medium text-amber-300">
-              <Crown className="w-3.5 h-3.5" /> VIP
-            </span>

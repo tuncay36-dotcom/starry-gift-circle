@@ -511,6 +511,6 @@ export function GameApp({ screen }: { screen: Screen }) {
         </div>
       ) : null}
 
-      <nav className="fixed bottom-0 inset-x-0 z-50 flex items-center justify-around border-t border-white/10 bg-slate-950 py-2.5">
+      <nav className="fixed bottom-0 inset-x-0 z-50 flex justify-around bg-slate-950 py-2.5">
 
     

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { splitAmount, GIFTS } from "@/lib/gifts";
 
 describe("gift split", () => {
-  it("sends 5% to admin wallet and 95% to recipient", () => {
-    expect(splitAmount(100)).toEqual({ fee: 5, net: 95 });
-    expect(splitAmount(500)).toEqual({ fee: 25, net: 475 });
+  it("sends 15% to admin wallet and 85% to recipient", () => {
+    expect(splitAmount(100)).toEqual({ fee: 15, net: 85 });
+    expect(splitAmount(500)).toEqual({ fee: 75, net: 425 });
   });
   it("never loses stars", () => {
     for (const g of GIFTS) {

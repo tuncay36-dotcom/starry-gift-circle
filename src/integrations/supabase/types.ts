@@ -30,6 +30,49 @@ export type Database = {
         }
         Relationships: []
       }
+      game_actions: {
+        Row: {
+          created_at: string
+          id: string
+          player_id: number
+          result: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id: string
+          player_id: number
+          result: NonNullable<Json>
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          player_id?: number
+          result?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "game_actions_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["telegram_id"]
+          },
+        ]
+      }
+      game_admins: {
+        Row: {
+          telegram_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          telegram_id: number
+        }
+        Update: {
+          telegram_id?: number
+        }
+        Relationships: []
+      }
       gifts: {
         Row: {
           amount: number
@@ -76,42 +119,239 @@ export type Database = {
       players: {
         Row: {
           balance: number
+          boost_until: string | null
           created_at: string
           first_name: string
           in_pool: boolean
           joined_pool_at: string | null
+          last_checkin: string | null
+          last_free_spin: string | null
+          paid_spins: number
+          streak: number
           telegram_id: number
           username: string | null
+          vip: boolean
+          xp: number
         }
         ComputedFields: never
         Insert: {
           balance?: number
+          boost_until?: string | null
           created_at?: string
           first_name?: string
           in_pool?: boolean
           joined_pool_at?: string | null
+          last_checkin?: string | null
+          last_free_spin?: string | null
+          paid_spins?: number
+          streak?: number
           telegram_id: number
           username?: string | null
+          vip?: boolean
+          xp?: number
         }
         Update: {
           balance?: number
+          boost_until?: string | null
           created_at?: string
           first_name?: string
           in_pool?: boolean
           joined_pool_at?: string | null
+          last_checkin?: string | null
+          last_free_spin?: string | null
+          paid_spins?: number
+          streak?: number
           telegram_id?: number
           username?: string | null
+          vip?: boolean
+          xp?: number
         }
         Relationships: []
+      }
+      referrals: {
+        Row: {
+          created_at: string
+          invitee_id: number
+          inviter_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          invitee_id: number
+          inviter_id: number
+        }
+        Update: {
+          created_at?: string
+          invitee_id?: number
+          inviter_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referrals_invitee_id_fkey"
+            columns: ["invitee_id"]
+            isOneToOne: true
+            referencedRelation: "players"
+            referencedColumns: ["telegram_id"]
+          },
+          {
+            foreignKeyName: "referrals_inviter_id_fkey"
+            columns: ["inviter_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["telegram_id"]
+          },
+        ]
+      }
+      star_purchases: {
+        Row: {
+          amount: number
+          charge_id: string | null
+          created_at: string
+          id: string
+          player_id: number
+          product: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          charge_id?: string | null
+          created_at?: string
+          id?: string
+          player_id: number
+          product: string
+          status?: string
+        }
+        Update: {
+          amount?: number
+          charge_id?: string | null
+          created_at?: string
+          id?: string
+          player_id?: number
+          product?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "star_purchases_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["telegram_id"]
+          },
+        ]
+      }
+      usdt_requests: {
+        Row: {
+          created_at: string
+          id: string
+          player_id: number
+          product: string
+          reviewed_at: string | null
+          status: string
+          txid: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          player_id: number
+          product: string
+          reviewed_at?: string | null
+          status?: string
+          txid: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          player_id?: number
+          product?: string
+          reviewed_at?: string | null
+          status?: string
+          txid?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "usdt_requests_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["telegram_id"]
+          },
+        ]
+      }
+      xp_events: {
+        Row: {
+          amount: number
+          created_at: string
+          id: number
+          player_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: never
+          player_id: number
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: never
+          player_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "xp_events_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["telegram_id"]
+          },
+        ]
       }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      add_game_xp: {
+        Args: { _amount: number; _player: number }
+        Returns: undefined
+      }
+      game_action: {
+        Args: {
+          _action: string
+          _count?: number
+          _id: string
+          _player: number
+          _roll?: number
+        }
+        Returns: Json
+      }
+      register_game_player: {
+        Args: { _id: number; _name: string; _ref?: number; _username: string }
+        Returns: undefined
+      }
+      review_usdt: {
+        Args: { _admin: number; _approve: boolean; _id: string }
+        Returns: boolean
+      }
       settle_gift: {
         Args: { _charge_id: string; _gift_id: string }
         Returns: boolean
+      }
+      settle_star_purchase: {
+        Args: { _charge: string; _id: string }
+        Returns: boolean
+      }
+      weekly_leaders: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          first_name: string
+          player_id: number
+          xp: number
+        }[]
       }
     }
     Enums: {

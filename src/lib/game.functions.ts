@@ -5,22 +5,16 @@ import { GIFTS, splitAmount } from "./gifts";
 const auth = z.object({ initData: z.string().min(1) });
 
 async function ctx(initData: string) {
-  const { verifyInitData } = await import("./telegram.server");
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const user = verifyInitData(initData);
-  await supabaseAdmin.from("players").upsert(
-    { telegram_id: user.id, first_name: user.first_name, username: user.username ?? null },
-    { onConflict: "telegram_id" },
-  );
-  return { user, db: supabaseAdmin };
+  const { gameContext } = await import("./game.server");
+  return gameContext(initData);
 }
 
 export const getState = createServerFn({ method: "POST" })
   .inputValidator((d) => auth.parse(d))
   .handler(async ({ data }) => {
     const { user, db } = await ctx(data.initData);
-    const [{ data: me }, { count: poolSize }, { data: wallet }, { data: gifts }] = await Promise.all([
-      db.from("players").select("balance,in_pool,first_name").eq("telegram_id", user.id).single(),
+    const [meResult, poolResult, walletResult, giftsResult, refResult, leadersResult, adminResult, requestsResult] = await Promise.all([
+      db.from("players").select("balance,in_pool,first_name,xp,vip,boost_until,last_free_spin,paid_spins,last_checkin,streak").eq("telegram_id", user.id).single(),
       db.from("players").select("telegram_id", { count: "exact", head: true }).eq("in_pool", true),
       db.from("admin_wallet").select("balance").eq("id", 1).single(),
       db
@@ -30,18 +24,39 @@ export const getState = createServerFn({ method: "POST" })
         .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
         .order("created_at", { ascending: false })
         .limit(20),
+      db.from("referrals").select("invitee_id", { count: "exact", head: true }).eq("inviter_id", user.id),
+      db.rpc("weekly_leaders"),
+      db.from("game_admins").select("telegram_id").eq("telegram_id", user.id).maybeSingle(),
+      db.from("usdt_requests").select("id,product,status,created_at").eq("player_id", user.id).order("created_at", { ascending: false }).limit(10),
     ]);
+    for (const result of [meResult, poolResult, walletResult, giftsResult, refResult, leadersResult, adminResult, requestsResult]) {
+      if (result.error) throw new Error("Could not load game data");
+    }
+    const me = meResult.data;
+    const gifts = giftsResult.data;
     const ids = [...new Set((gifts ?? []).flatMap((g) => [g.sender_id, g.recipient_id]))];
     const { data: names } = ids.length
       ? await db.from("players").select("telegram_id,first_name").in("telegram_id", ids)
       : { data: [] };
     const nameOf = (id: number) => names?.find((n) => n.telegram_id === id)?.first_name ?? "Player";
     return {
+      userId: user.id,
+      xp: me?.xp ?? 0,
+      vip: me?.vip ?? false,
+      boosted: Boolean(me?.boost_until && new Date(me.boost_until).getTime() > Date.now()),
+      freeSpin: me?.last_free_spin !== new Date().toISOString().slice(0, 10),
+      paidSpins: me?.paid_spins ?? 0,
+      checkedIn: me?.last_checkin === new Date().toISOString().slice(0, 10),
+      streak: me?.streak ?? 0,
+      referrals: refResult.count ?? 0,
+      leaders: leadersResult.data ?? [],
+      isAdmin: Boolean(adminResult.data),
+      requests: requestsResult.data ?? [],
       name: me?.first_name ?? user.first_name,
       balance: me?.balance ?? 0,
       inPool: me?.in_pool ?? false,
-      poolSize: poolSize ?? 0,
-      adminWallet: wallet?.balance ?? 0,
+      poolSize: poolResult.count ?? 0,
+      adminWallet: walletResult.data?.balance ?? 0,
       history: (gifts ?? []).map((g) => ({
         id: g.id,
         sent: g.sender_id === user.id,
@@ -57,10 +72,11 @@ export const setPool = createServerFn({ method: "POST" })
   .inputValidator((d) => auth.extend({ join: z.boolean() }).parse(d))
   .handler(async ({ data }) => {
     const { user, db } = await ctx(data.initData);
-    await db
+    const { error } = await db
       .from("players")
       .update({ in_pool: data.join, joined_pool_at: data.join ? new Date().toISOString() : null })
       .eq("telegram_id", user.id);
+    if (error) throw new Error("Could not update pool membership");
     return { ok: true };
   });
 

@@ -1,4 +1,4 @@
-export const FEE_PERCENT = 5;
+export const FEE_PERCENT = 15;
 
 export const GIFTS = [
   { id: "rose", name: "Rose", emoji: "🌹", stars: 20 },
@@ -10,7 +10,7 @@ export const GIFTS = [
 
 export type GiftId = (typeof GIFTS)[number]["id"];
 
-/** 5% to the Admin Wallet, 95% to the recipient. Fee is rounded; the recipient gets the rest. */
+/** 15% to the Admin Wallet; the recipient gets the remainder. */
 export function splitAmount(amount: number): { fee: number; net: number } {
   const fee = Math.round((amount * FEE_PERCENT) / 100);
   return { fee, net: amount - fee };

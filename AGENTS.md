@@ -34,3 +34,7 @@ use the editor.
 - Telegram Bot API is called directly with the TELEGRAM_BOT_TOKEN secret (needed for initData HMAC). Webhook at /api/public/telegram/webhook, verified by a secret derived from the token.
 - Gift settlement (recipient credit + admin wallet fee) happens only in the settle_gift SQL function, called on successful_payment. Why: atomic, idempotent.
 - Fee split logic lives in src/lib/gifts.ts splitAmount, covered by src/test/gifts.test.ts.
+- Game rewards and purchase settlement use transactional SQL functions with row locks and action IDs; server helpers verify Telegram identity before privileged access to prevent retries from duplicating rewards.
+- Admin authorization uses a separate locked game_admins table of verified Telegram IDs, never a shared PIN, because a PIN cannot prove bot ownership.
+- XP is recorded in xp_events for UTC weekly leaderboards; tap batches are bounded and idempotent so clients cannot submit unlimited or duplicate XP.
+- Shared game screens live in components/game with leaf routes for Play, Wheel, Rewards, and Store; all screens share the verified Telegram session and query cache.

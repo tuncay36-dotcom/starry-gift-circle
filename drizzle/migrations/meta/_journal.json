@@ -8,6 +8,13 @@
       "when": 1796487160711,
       "tag": "0000_migration",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796567437706,
+      "tag": "0001_gamelevel_rewards_store",
+      "breakpoints": true
     }
   ]
 }

@@ -1,4 +1,7 @@
 # GameLevel upgrade
+- [ ] Persist Telegram profile fields and retain active pool membership without duplicating existing accounts.
+- [ ] Show saved gift, Stars purchase, and USDT history; preserve pending tap progress on navigation/reopening.
+- [ ] Verify progress and pool membership across reloads using a signed Telegram test session; run persistence tests.
 - [x] Connect the main page to the shared game screen and verify Home/Wheel/Rewards/Store navigation and USDT form visibility (mobile/desktop checked; no payment submitted).
 - [ ] Preserve Stars payments; change gift fee to 15% and add paid wheel/VIP settlement.
 - [ ] Add tap XP, VIP, referrals, wheel, streaks, leaderboard, USDT review.

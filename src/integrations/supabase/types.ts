@@ -126,7 +126,10 @@ export type Database = {
           joined_pool_at: string | null
           last_checkin: string | null
           last_free_spin: string | null
+          level: number | null
           paid_spins: number
+          spin_tickets: number | null
+          stars_balance: number | null
           streak: number
           telegram_id: number
           username: string | null
@@ -143,7 +146,10 @@ export type Database = {
           joined_pool_at?: string | null
           last_checkin?: string | null
           last_free_spin?: string | null
+          level?: never
           paid_spins?: number
+          spin_tickets?: never
+          stars_balance?: never
           streak?: number
           telegram_id: number
           username?: string | null
@@ -159,7 +165,10 @@ export type Database = {
           joined_pool_at?: string | null
           last_checkin?: string | null
           last_free_spin?: string | null
+          level?: never
           paid_spins?: number
+          spin_tickets?: never
+          stars_balance?: never
           streak?: number
           telegram_id?: number
           username?: string | null

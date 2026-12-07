@@ -15,6 +15,13 @@
       "when": 1796567437706,
       "tag": "0001_gamelevel_rewards_store",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796648834663,
+      "tag": "0002_persist_telegram_profile_fields",
+      "breakpoints": true
     }
   ]
 }

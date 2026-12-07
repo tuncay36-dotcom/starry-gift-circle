@@ -25,6 +25,8 @@ import { Button } from "@/components/ui/button";
 import { GIFTS } from "@/lib/gifts";
 import { STORE, USDT_WALLET, WHEEL, levelOf } from "@/lib/economy";
 import { createGift, getState, setPool } from "@/lib/game.functions";
+import { TransactionHistory } from "./transaction-history";
+import { useTapProgress } from "./use-tap-progress";
 import {
   adminRequests,
   gameAction,
@@ -57,6 +59,7 @@ const guest = {
   poolSize: 0,
   adminWallet: 0,
   xp: 0,
+  level: 1,
   vip: false,
   boosted: false,
   freeSpin: true,
@@ -67,6 +70,7 @@ const guest = {
   isAdmin: false,
   leaders: [],
   requests: [],
+  purchases: [],
   history: [],
 } satisfies Awaited<ReturnType<typeof getState>>;
 
@@ -77,13 +81,9 @@ export function GameApp({ screen }: { screen: Screen }) {
   const [usdt, setUsdt] = useState<"vip" | "mega" | null>(null);
   const [txid, setTxid] = useState("");
   const [copied, setCopied] = useState(false);
-  const [pendingXp, setPendingXp] = useState(0);
   const [spinning, setSpinning] = useState(false);
   const [wheelResult, setWheelResult] = useState("");
 
-  const taps = useRef(0);
-  const batch = useRef<{ id: string; count: number } | null>(null);
-  const busy = useRef(false);
   const wheelRef = useRef<SVGSVGElement>(null);
   const rotation = useRef(0);
   const crystal = useRef<HTMLButtonElement>(null);
@@ -127,6 +127,12 @@ export function GameApp({ screen }: { screen: Screen }) {
 
   const s = state.data ?? guest;
   const refresh = () => qc.invalidateQueries({ queryKey: ["state"] });
+  const progress = useTapProgress({
+    userId: initData ? s.userId : 0,
+    send: (batch) => actionFn({ data: { initData: initData ?? "", action: "tap", ...batch } }),
+    onSaved: refresh,
+    onError: () => toast.error("Progress save interrupted. Retrying…"),
+  });
   const reqTg = () => {
     if (!initData) {
       toast("Open GameLevel in Telegram to play");
@@ -216,46 +222,10 @@ export function GameApp({ screen }: { screen: Screen }) {
     onError: err,
   });
 
-  useEffect(() => {
-    if (!initData) return;
-    const t = setInterval(async () => {
-      if (busy.current) return;
-      if (!taps.current) {
-        if (!batch.current) return;
-      }
-      busy.current = true;
-      if (!batch.current) {
-        batch.current = { id: crypto.randomUUID(), count: taps.current };
-        taps.current = 0;
-      }
-      const cur = batch.current;
-      try {
-        await actionFn({
-          data: {
-            initData,
-            id: cur.id,
-            action: "tap",
-            count: cur.count,
-          },
-        });
-        batch.current = null;
-        await qc.invalidateQueries({ queryKey: ["state"] });
-        setPendingXp(taps.current);
-      } catch {
-        toast.error("Sync interrupted.");
-      } finally {
-        busy.current = false;
-      }
-    }, 3000);
-    return () => clearInterval(t);
-  }, [initData, actionFn, qc]);
-
   function tap() {
     if (!reqTg()) return;
     if (!state.data) return;
-    if (taps.current >= 90) return;
-    taps.current += 1;
-    setPendingXp((p) => p + 1);
+    if (!progress.add()) return;
     telegram()?.HapticFeedback?.impactOccurred("light");
     crystal.current?.animate(
       [
@@ -324,8 +294,8 @@ export function GameApp({ screen }: { screen: Screen }) {
   }
 
   const mult = s.vip ? 2 : s.boosted ? 2 : 1;
-  const xp = s.xp + pendingXp * mult;
-  const { level } = levelOf(xp);
+  const xp = s.xp + progress.pending * mult;
+  const level = progress.pending ? levelOf(xp).level : s.level;
   const titles: Record<Screen, [string, string]> = {
     play: ["Your next level", "starts with a tap."],
     wheel: ["A little luck.", "A golden reward."],
@@ -368,6 +338,10 @@ export function GameApp({ screen }: { screen: Screen }) {
           {titles[screen][0]} <span className="text-cyan-400">{titles[screen][1]}</span>
         </h1>
       </section>
+
+      {initData && state.isPending ? <p role="status" className="px-4 py-2 text-sm text-muted-foreground">Loading saved progress…</p> : null}
+      {state.isError ? <div role="alert" className="flex items-center justify-between gap-3 px-4 py-2 text-sm text-destructive"><span>Could not load saved progress.</span><Button size="sm" variant="outline" onClick={() => void state.refetch()}>Retry</Button></div> : null}
+      {state.data ? <div className="flex flex-wrap justify-between gap-2 px-4 pb-4 text-xs text-muted-foreground"><span>{s.name}</span><span>{s.balance.toLocaleString()} Stars · {s.paidSpins} spin tickets</span></div> : null}
 
       {canAdmin ? (
         <section className="px-4 space-y-3">
@@ -417,6 +391,7 @@ export function GameApp({ screen }: { screen: Screen }) {
               </button>
             ))}
           </div>
+          <TransactionHistory title="Gift history" rows={s.history.map((g) => ({ id: g.id, label: `${g.sent ? "To" : "From"} ${g.other}`, detail: `${GIFTS.find((gift) => gift.id === g.giftType)?.name ?? g.giftType} · ${g.amount} Stars`, status: g.status, createdAt: g.paidAt ?? g.createdAt, received: !g.sent }))} />
         </div>
       ) : null}
 
@@ -439,6 +414,10 @@ export function GameApp({ screen }: { screen: Screen }) {
               <Star className="w-4 h-4 mr-1 fill-amber-400" /> Buy Spin ({STORE.spin.stars} Stars)
             </Button>
           ) : null}
+          <TransactionHistory title="Payment history" rows={[
+            ...s.requests.map((r) => ({ id: r.id, label: `${r.product === "vip" ? "VIP Pass" : "Mega Pack"} · ${STORE[r.product === "vip" ? "vip" : "mega"].usdt} USDT`, detail: r.txid, status: r.status, createdAt: r.created_at, received: false })),
+            ...s.purchases.map((p) => ({ id: p.id, label: `${p.product === "vip" ? "VIP Pass" : "Wheel spin"} · ${p.amount} Stars`, detail: "Telegram Stars", status: p.status, createdAt: p.created_at, received: false })),
+          ].sort((a, b) => b.createdAt.localeCompare(a.createdAt))} />
         </div>
       ) : null}
 

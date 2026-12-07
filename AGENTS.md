@@ -38,3 +38,6 @@ use the editor.
 - Admin authorization uses a separate locked game_admins table of verified Telegram IDs, never a shared PIN, because a PIN cannot prove bot ownership.
 - XP is recorded in xp_events for UTC weekly leaderboards; tap batches are bounded and idempotent so clients cannot submit unlimited or duplicate XP.
 - Shared game screens live in components/game with leaf routes for Play, Wheel, Rewards, and Store; all screens share the verified Telegram session and query cache.
+- Telegram profiles reuse players; level, stars_balance, and spin_tickets are generated from existing transactional fields to prevent divergent balances or duplicate accounts.
+- Pending taps use a Telegram-ID-scoped retry buffer with stable action IDs across navigation/reopening; only server-validated game actions award XP, never browser storage.
+- Gift and payment history reads are scoped to the verified Telegram caller and include pending outcomes so uncompleted transactions remain visible.

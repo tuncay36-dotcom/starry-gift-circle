@@ -510,11 +510,11 @@ export function GameApp({ screen }: { screen: Screen }) {
           ) : null}
         </div>
       ) : null}
-      <nav className="fixed bottom-0 inset-x-0 z-50 flex justify-around bg-slate-950 py-2.5">
-        <Link to="/" className="text-xs text-cyan-400">Play</Link>
-        <Link to="/wheel" className="text-xs text-slate-400">Wheel</Link>
-        <Link to="/rewards" className="text-xs text-slate-400">Rewards</Link>
-        <Link to="/store" className="text-xs text-slate-400">Store</Link>
+      <nav aria-label="Game navigation" className="fixed bottom-0 inset-x-0 z-50 flex justify-around border-t border-border bg-background py-2.5 text-xs">
+        <Link to="/" activeOptions={{ exact: true }} activeProps={{ className: "text-primary font-semibold" }} inactiveProps={{ className: "text-muted-foreground" }}>Home</Link>
+        <Link to="/wheel" activeProps={{ className: "text-primary font-semibold" }} inactiveProps={{ className: "text-muted-foreground" }}>Wheel</Link>
+        <Link to="/rewards" activeProps={{ className: "text-primary font-semibold" }} inactiveProps={{ className: "text-muted-foreground" }}>Rewards</Link>
+        <Link to="/store" activeProps={{ className: "text-primary font-semibold" }} inactiveProps={{ className: "text-muted-foreground" }}>Store</Link>
       </nav>
     </main>
   );

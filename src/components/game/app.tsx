@@ -519,7 +519,7 @@ export function GameApp({ screen }: { screen: Screen }) {
     </main>
   );
 }
-
+</div>
       
 
     

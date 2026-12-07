@@ -3,4 +3,6 @@
 - [ ] Add tap XP, VIP, referrals, wheel, streaks, leaderboard, USDT review.
 - [ ] Replace interface with gold/glass mobile game.
 - [ ] Test core rules and authenticated flows; verify layout.
-- [ ] Configure verified bot-owner Admin access (waiting on Telegram user ID).
+- [x] Configure verified bot-owner Admin access for Telegram user ID 5288849394 (Telegram session UI verification still needed).
+- [x] Show the TSX source for the current page.
+- [x] Fix the two existing game-screen compilation errors (build OK; existing tests passed).

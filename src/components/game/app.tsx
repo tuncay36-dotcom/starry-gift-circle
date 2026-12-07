@@ -325,7 +325,7 @@ export function GameApp({ screen }: { screen: Screen }) {
 
   const mult = s.vip ? 2 : s.boosted ? 2 : 1;
   const xp = s.xp + pendingXp * mult;
-  const level = levelOf(xp);
+  const { level } = levelOf(xp);
   const titles: Record<Screen, [string, string]> = {
     play: ["Your next level", "starts with a tap."],
     wheel: ["A little luck.", "A golden reward."],
@@ -426,7 +426,7 @@ export function GameApp({ screen }: { screen: Screen }) {
             {WHEEL.map((sl, i) => (
               <g key={i} transform={"rotate(" + i * 60 + " 100 100)"}>
                 <path d="M100,100 L100,0 A100,100 0 0,1 186.6,50 Z" fill={colors[i % 6]} />
-                <text x="130" y="45" fill="#fff" fontSize="9" fontWeight="bold" transform="rotate(30 130 45)" textAnchor="middle">{sl.label}</text>
+                <text x="130" y="45" fill="#fff" fontSize="9" fontWeight="bold" transform="rotate(30 130 45)" textAnchor="middle">{sl}</text>
               </g>
             ))}
           </svg>

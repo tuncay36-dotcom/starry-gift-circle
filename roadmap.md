@@ -1,4 +1,6 @@
 # GameLevel upgrade
+- [ ] Apply uploaded neon mobile UI, 1.5-second tap sync, revised VIP/Mega economy, weekly VIP pool, referral milestones, reviewed YouTube tasks/ads, and manual withdrawal requests.
+- [ ] Test new economy and one-claim-only rewards; verify mobile navigation and core forms.
 - [ ] Persist Telegram profile fields and retain active pool membership without duplicating existing accounts.
 - [ ] Show saved gift, Stars purchase, and USDT history; preserve pending tap progress on navigation/reopening.
 - [ ] Verify progress and pool membership across reloads using a signed Telegram test session; run persistence tests.

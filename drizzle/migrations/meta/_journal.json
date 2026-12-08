@@ -22,6 +22,20 @@
       "when": 1796648834663,
       "tag": "0002_persist_telegram_profile_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796733320535,
+      "tag": "0003_add_rewards_tasks_and_withdrawals",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796733342969,
+      "tag": "0004_update_game_reward_functions",
+      "breakpoints": true
     }
   ]
 }

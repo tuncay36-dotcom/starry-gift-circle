@@ -14,6 +14,54 @@ export type Database = {
   }
   public: {
     Tables: {
+      ad_campaigns: {
+        Row: {
+          advertiser_id: number
+          created_at: string
+          id: string
+          package_size: number
+          payment_method: string
+          price_stars: number
+          price_usdt: number
+          reviewed_at: string | null
+          status: string
+          youtube_url: string
+        }
+        ComputedFields: never
+        Insert: {
+          advertiser_id: number
+          created_at?: string
+          id?: string
+          package_size?: number
+          payment_method: string
+          price_stars?: number
+          price_usdt?: number
+          reviewed_at?: string | null
+          status?: string
+          youtube_url: string
+        }
+        Update: {
+          advertiser_id?: number
+          created_at?: string
+          id?: string
+          package_size?: number
+          payment_method?: string
+          price_stars?: number
+          price_usdt?: number
+          reviewed_at?: string | null
+          status?: string
+          youtube_url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_campaigns_advertiser_id_fkey"
+            columns: ["advertiser_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["telegram_id"]
+          },
+        ]
+      }
       admin_wallet: {
         Row: {
           balance: number
@@ -122,12 +170,16 @@ export type Database = {
           boost_until: string | null
           created_at: string
           first_name: string
+          game_level: number | null
           in_pool: boolean
           joined_pool_at: string | null
           last_checkin: string | null
           last_free_spin: string | null
+          last_vip_spin: string | null
           level: number | null
           paid_spins: number
+          permanent_xp_boost: boolean
+          pool_multiplier: number
           spin_tickets: number | null
           stars_balance: number | null
           streak: number
@@ -142,12 +194,16 @@ export type Database = {
           boost_until?: string | null
           created_at?: string
           first_name?: string
+          game_level?: never
           in_pool?: boolean
           joined_pool_at?: string | null
           last_checkin?: string | null
           last_free_spin?: string | null
+          last_vip_spin?: string | null
           level?: never
           paid_spins?: number
+          permanent_xp_boost?: boolean
+          pool_multiplier?: number
           spin_tickets?: never
           stars_balance?: never
           streak?: number
@@ -161,12 +217,16 @@ export type Database = {
           boost_until?: string | null
           created_at?: string
           first_name?: string
+          game_level?: never
           in_pool?: boolean
           joined_pool_at?: string | null
           last_checkin?: string | null
           last_free_spin?: string | null
+          last_vip_spin?: string | null
           level?: never
           paid_spins?: number
+          permanent_xp_boost?: boolean
+          pool_multiplier?: number
           spin_tickets?: never
           stars_balance?: never
           streak?: number
@@ -176,6 +236,33 @@ export type Database = {
           xp?: number
         }
         Relationships: []
+      }
+      referral_claims: {
+        Row: {
+          created_at: string
+          inviter_id: number
+          milestone: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          inviter_id: number
+          milestone: number
+        }
+        Update: {
+          created_at?: string
+          inviter_id?: number
+          milestone?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "referral_claims_inviter_id_fkey"
+            columns: ["inviter_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["telegram_id"]
+          },
+        ]
       }
       referrals: {
         Row: {
@@ -250,6 +337,52 @@ export type Database = {
           },
         ]
       }
+      task_submissions: {
+        Row: {
+          created_at: string
+          id: string
+          player_id: number
+          proof_path: string
+          reviewed_at: string | null
+          status: string
+          task_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          player_id: number
+          proof_path: string
+          reviewed_at?: string | null
+          status?: string
+          task_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          player_id?: number
+          proof_path?: string
+          reviewed_at?: string | null
+          status?: string
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "task_submissions_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["telegram_id"]
+          },
+          {
+            foreignKeyName: "task_submissions_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "youtube_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       usdt_requests: {
         Row: {
           created_at: string
@@ -289,6 +422,48 @@ export type Database = {
           },
         ]
       }
+      withdrawals: {
+        Row: {
+          amount: number
+          created_at: string
+          destination: string
+          id: string
+          method: string
+          player_id: number
+          reviewed_at: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          created_at?: string
+          destination: string
+          id?: string
+          method: string
+          player_id: number
+          reviewed_at?: string | null
+          status?: string
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          destination?: string
+          id?: string
+          method?: string
+          player_id?: number
+          reviewed_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "withdrawals_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["telegram_id"]
+          },
+        ]
+      }
       xp_events: {
         Row: {
           amount: number
@@ -319,6 +494,48 @@ export type Database = {
           },
         ]
       }
+      youtube_tasks: {
+        Row: {
+          campaign_id: string | null
+          created_at: string
+          id: string
+          reward_amount: number
+          reward_type: string
+          status: string
+          title: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id?: string | null
+          created_at?: string
+          id?: string
+          reward_amount: number
+          reward_type: string
+          status?: string
+          title: string
+          url: string
+        }
+        Update: {
+          campaign_id?: string | null
+          created_at?: string
+          id?: string
+          reward_amount?: number
+          reward_type?: string
+          status?: string
+          title?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "youtube_tasks_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: true
+            referencedRelation: "ad_campaigns"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -327,6 +544,10 @@ export type Database = {
       add_game_xp: {
         Args: { _amount: number; _player: number }
         Returns: undefined
+      }
+      claim_referral: {
+        Args: { _milestone: number; _player: number }
+        Returns: Json
       }
       game_action: {
         Args: {
@@ -342,8 +563,29 @@ export type Database = {
         Args: { _id: number; _name: string; _ref?: number; _username: string }
         Returns: undefined
       }
+      request_withdrawal: {
+        Args: {
+          _amount: number
+          _destination: string
+          _method: string
+          _player: number
+        }
+        Returns: string
+      }
+      review_campaign: {
+        Args: { _admin: number; _approve: boolean; _id: string }
+        Returns: boolean
+      }
+      review_task: {
+        Args: { _admin: number; _approve: boolean; _id: string }
+        Returns: boolean
+      }
       review_usdt: {
         Args: { _admin: number; _approve: boolean; _id: string }
+        Returns: boolean
+      }
+      review_withdrawal: {
+        Args: { _admin: number; _id: string; _paid: boolean }
         Returns: boolean
       }
       settle_gift: {
@@ -360,6 +602,13 @@ export type Database = {
           first_name: string
           player_id: number
           xp: number
+        }[]
+      }
+      weekly_pool_status: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          ends_at: string
+          stars: number
         }[]
       }
     }

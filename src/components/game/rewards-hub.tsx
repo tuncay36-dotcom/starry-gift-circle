@@ -9,7 +9,8 @@ import { claimReferral, gameAction, requestWithdrawal, submitCampaign, submitTas
 import type { getState } from "@/lib/game.functions";
 
 type State = Awaited<ReturnType<typeof getState>>;
-type Tab = "referrals" | "tasks" | "withdraw";
+export type RewardTab = "referrals" | "tasks" | "withdraw";
+type Tab = RewardTab;
 type Proof = { taskId: string; contentType: "image/png" | "image/jpeg" | "image/webp"; image: string };
 
 function readImage(file: File): Promise<string> {
@@ -21,8 +22,8 @@ function readImage(file: File): Promise<string> {
   });
 }
 
-export function RewardsHub({ state: s, initData, refresh }: { state: State; initData: string; refresh: () => Promise<unknown> }) {
-  const [tab, setTab] = useState<Tab>("referrals");
+export function RewardsHub({ state: s, initData, refresh, initialTab = "referrals" }: { state: State; initData: string; refresh: () => Promise<unknown>; initialTab?: RewardTab }) {
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [copied, setCopied] = useState(false);
   const [activeTask, setActiveTask] = useState<{ id: string; seconds: number } | null>(null);
   const [promote, setPromote] = useState(false);

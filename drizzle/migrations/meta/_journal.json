@@ -43,6 +43,13 @@
       "when": 1796822496906,
       "tag": "0005_fix_game_action_result_conflict",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796901569055,
+      "tag": "0006_allow_mega_star_purchases",
+      "breakpoints": true
     }
   ]
 }

@@ -156,8 +156,9 @@ export function RewardsHub({
     void refresh();
     setDestination("");
     toast.success("Withdrawal request saved!");
-  }
-  const refLink = `https://t.me{encodeURIComponent(window.location.origin)}&text=${encodeURIComponent("Join GameLevel and earn Stars!")}`;
+  
+  const appUrl = typeof window !== "undefined" ? window.location.origin : "";
+  const refLink = "https://t.me" + encodeURIComponent(appUrl);
 
   return (
     <div className="space-y-4 pb-24">

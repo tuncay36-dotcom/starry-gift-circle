@@ -7,8 +7,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y postgresql-client
-      - run: |
-          DB_URL=$(printf "%s" "$DATABASE_URL" | tr -d '\r\n ')
-          for f in drizzle/migrations/*.sql; do psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$f"; done
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      - run: for f in drizzle/migrations/*.sql; do psql "postgresql://postgres.romvmmfnotadjxwyrcij:810460Tu%23123@aws-1-eu-central-1.pooler.supabase.com:6543/postgres" -v ON_ERROR_STOP=1 -f "$f"; done

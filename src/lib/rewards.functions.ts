@@ -1,23 +1,39 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { AD_PACKAGE, STORE } from "./economy";
+import {
+  SPONSORED_TASK_REWARD_STARS,
+  getAdvertisePackage,
+  isValidPlatformUrl,
+} from "@/config/advertise";
+import { STORE, WITHDRAW_MINIMUM } from "./economy";
 
 const auth = z.object({ initData: z.string().min(1).max(16000) });
 const reviewInput = { id: z.string().uuid(), approve: z.boolean() };
-const youtubeUrl = z.string().url().max(500).refine((value) => {
-  const host = new URL(value).hostname.toLowerCase();
-  return host === "youtu.be" || host === "youtube.com" || host.endsWith(".youtube.com");
-}, "Enter a YouTube video or channel URL");
+const campaignInput = auth.extend({
+  platform: z.enum(["telegram", "youtube", "instagram", "tiktok"]),
+  title: z.string().trim().min(3, "Enter a campaign title (min 3 characters)").max(80, "Title must be 80 characters or less"),
+  url: z.string().trim().url("Enter a valid URL").max(500),
+  targetClicks: z.union([z.literal(100), z.literal(500), z.literal(1000)]),
+  txid: z.string().trim().regex(/^[a-zA-Z0-9+/_=-]{16,128}$/, "Enter a valid transaction ID / hash"),
+}).superRefine((value, ctx) => {
+  if (!isValidPlatformUrl(value.platform, value.url)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["url"],
+      message: `Enter a valid ${value.platform} URL`,
+    });
+  }
+});
 
 export const gameAction = createServerFn({ method: "POST" })
-  .inputValidator((d) => auth.extend({ id: z.string().uuid(), action: z.enum(["tap", "spin", "checkin"]), count: z.number().int().min(0).max(90).default(0) }).parse(d))
+  .inputValidator((d) => auth.extend({ id: z.string().uuid(), action: z.enum(["tap", "spin", "checkin", "watch_ad"]), count: z.number().int().min(0).max(90).default(0) }).parse(d))
   .handler(async ({ data }) => {
     const { gameContext } = await import("./game.server");
     const { user, db } = await gameContext(data.initData);
     const { randomInt } = await import("node:crypto");
     const { data: result, error } = await db.rpc("game_action", { _player: user.id, _id: data.id, _action: data.action, _count: data.count, _roll: data.action === "spin" ? randomInt(10000) : 0 });
     if (error) throw new Error(error.message);
-    return result as { action: string; xp: number; index?: number; label?: string };
+    return result as { action: string; xp: number; index?: number; label?: string; stars?: number; adsWatchedToday?: number };
   });
 
 export const purchaseStars = createServerFn({ method: "POST" })
@@ -56,12 +72,31 @@ export const claimReferral = createServerFn({ method: "POST" })
   });
 
 export const submitCampaign = createServerFn({ method: "POST" })
-  .inputValidator((d) => auth.extend({ url: youtubeUrl, paymentMethod: z.enum(["stars", "usdt"]) }).parse(d))
+  .inputValidator((d) => campaignInput.parse(d))
   .handler(async ({ data }) => {
+    const pkg = getAdvertisePackage(data.targetClicks);
+    if (!pkg) throw new Error("Invalid ad package");
     const { gameContext } = await import("./game.server");
     const { user, db } = await gameContext(data.initData);
-    const { error } = await db.from("ad_campaigns").insert({ advertiser_id: user.id, youtube_url: data.url, package_size: AD_PACKAGE.size, payment_method: data.paymentMethod, price_stars: AD_PACKAGE.stars, price_usdt: AD_PACKAGE.usdt });
-    if (error) throw new Error("Could not submit campaign");
+    const { error } = await db.from("ad_campaigns").insert({
+      advertiser_id: user.id,
+      platform: data.platform,
+      title: data.title,
+      target_url: data.url,
+      youtube_url: data.url,
+      package_size: pkg.clicks,
+      target_clicks: pkg.clicks,
+      current_clicks: 0,
+      reward_stars: SPONSORED_TASK_REWARD_STARS,
+      payment_method: "usdt",
+      price_stars: 0,
+      price_usdt: pkg.usdt,
+      txid: data.txid,
+      status: "pending",
+    });
+    if (error) {
+      throw new Error(error.code === "23505" ? "This transaction ID has already been submitted" : "Could not submit campaign");
+    }
     return { ok: true };
   });
 
@@ -104,16 +139,37 @@ export const submitTaskProof = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const claimSocialTask = createServerFn({ method: "POST" })
+  .inputValidator((d) => auth.extend({ taskId: z.enum(["instagram", "tiktok"]) }).parse(d))
+  .handler(async ({ data }) => {
+    const { gameContext } = await import("./game.server");
+    const { user, db } = await gameContext(data.initData);
+    const { data: result, error } = await db.rpc("claim_social_task", { _player: user.id, _task_id: data.taskId });
+    if (error) throw new Error(error.message);
+    return result as { taskId: string; stars: number };
+  });
+
+export const claimSponsoredTask = createServerFn({ method: "POST" })
+  .inputValidator((d) => auth.extend({ campaignId: z.string().uuid() }).parse(d))
+  .handler(async ({ data }) => {
+    const { gameContext } = await import("./game.server");
+    const { user, db } = await gameContext(data.initData);
+    const { data: result, error } = await db.rpc("claim_sponsored_task", { _player: user.id, _campaign_id: data.campaignId });
+    if (error) throw new Error(error.message);
+    return result as { campaignId: string; stars: number; currentClicks: number; targetClicks: number; completed: boolean };
+  });
+
 export const requestWithdrawal = createServerFn({ method: "POST" })
   .inputValidator((d) => auth.extend({
-    amount: z.number().int().min(100).max(1_000_000),
+    amount: z.number().min(WITHDRAW_MINIMUM).max(1_000_000).refine((v) => Math.abs(Math.round(v * 100) - v * 100) < 1e-6, "Enter up to 2 decimal places"),
     method: z.enum(["usdt_ton", "usdt_trc20", "telegram_stars"]),
     destination: z.string().trim().min(3).max(160),
   }).parse(d))
   .handler(async ({ data }) => {
     const { gameContext } = await import("./game.server");
     const { user, db } = await gameContext(data.initData);
-    const { data: id, error } = await db.rpc("request_withdrawal", { _player: user.id, _amount: data.amount, _method: data.method, _destination: data.destination });
+    const amount = Math.round(data.amount * 100) / 100;
+    const { data: id, error } = await db.rpc("request_withdrawal", { _player: user.id, _amount: amount, _method: data.method, _destination: data.destination });
     if (error) throw new Error(error.message);
     return { id };
   });
@@ -136,7 +192,7 @@ export const adminHub = createServerFn({ method: "POST" })
     const [usdt, tasks, campaigns, withdrawals] = await Promise.all([
       db.from("usdt_requests").select("id,player_id,product,txid,created_at").eq("status", "pending").order("created_at").limit(100),
       db.from("task_submissions").select("id,player_id,task_id,proof_path,created_at,youtube_tasks(title)").eq("status", "pending").order("created_at").limit(50),
-      db.from("ad_campaigns").select("id,advertiser_id,youtube_url,payment_method,created_at").eq("status", "pending").order("created_at").limit(50),
+      db.from("ad_campaigns").select("id,advertiser_id,platform,title,target_url,youtube_url,target_clicks,price_usdt,txid,payment_method,created_at").eq("status", "pending").order("created_at").limit(50),
       db.from("withdrawals").select("id,player_id,amount,method,destination,created_at").eq("status", "pending").order("created_at").limit(100),
     ]);
     for (const result of [usdt, tasks, campaigns, withdrawals]) if (result.error) throw new Error("Could not load admin reviews");
@@ -153,7 +209,12 @@ export const adminHub = createServerFn({ method: "POST" })
       }
       return { id: row.id, playerId: row.player_id, title: row.youtube_tasks?.title ?? "YouTube task", proofUrl, createdAt: row.created_at };
     }));
-    return { usdt: usdt.data ?? [], submissions, campaigns: campaigns.data ?? [], withdrawals: withdrawals.data ?? [] };
+    return {
+      usdt: usdt.data ?? [],
+      submissions,
+      campaigns: (campaigns.data ?? []).map((row) => ({ ...row, price_usdt: Number(row.price_usdt) })),
+      withdrawals: withdrawals.data ?? [],
+    };
   });
 
 export const reviewUsdt = createServerFn({ method: "POST" })

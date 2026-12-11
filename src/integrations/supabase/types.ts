@@ -18,38 +18,59 @@ export type Database = {
         Row: {
           advertiser_id: number
           created_at: string
+          current_clicks: number
           id: string
           package_size: number
           payment_method: string
+          platform: string
           price_stars: number
           price_usdt: number
           reviewed_at: string | null
+          reward_stars: number
           status: string
+          target_clicks: number
+          target_url: string
+          title: string
+          txid: string | null
           youtube_url: string
         }
         ComputedFields: never
         Insert: {
           advertiser_id: number
           created_at?: string
+          current_clicks?: number
           id?: string
           package_size?: number
           payment_method: string
+          platform?: string
           price_stars?: number
           price_usdt?: number
           reviewed_at?: string | null
+          reward_stars?: number
           status?: string
+          target_clicks?: number
+          target_url: string
+          title?: string
+          txid?: string | null
           youtube_url: string
         }
         Update: {
           advertiser_id?: number
           created_at?: string
+          current_clicks?: number
           id?: string
           package_size?: number
           payment_method?: string
+          platform?: string
           price_stars?: number
           price_usdt?: number
           reviewed_at?: string | null
+          reward_stars?: number
           status?: string
+          target_clicks?: number
+          target_url?: string
+          title?: string
+          txid?: string | null
           youtube_url?: string
         }
         Relationships: [
@@ -166,6 +187,8 @@ export type Database = {
       }
       players: {
         Row: {
+          ads_watched_date: string | null
+          ads_watched_today: number
           balance: number
           boost_until: string | null
           created_at: string
@@ -184,12 +207,15 @@ export type Database = {
           stars_balance: number | null
           streak: number
           telegram_id: number
+          total_ads_watched: number
           username: string | null
           vip: boolean
           xp: number
         }
         ComputedFields: never
         Insert: {
+          ads_watched_date?: string | null
+          ads_watched_today?: number
           balance?: number
           boost_until?: string | null
           created_at?: string
@@ -208,11 +234,14 @@ export type Database = {
           stars_balance?: never
           streak?: number
           telegram_id: number
+          total_ads_watched?: number
           username?: string | null
           vip?: boolean
           xp?: number
         }
         Update: {
+          ads_watched_date?: string | null
+          ads_watched_today?: number
           balance?: number
           boost_until?: string | null
           created_at?: string
@@ -231,6 +260,7 @@ export type Database = {
           stars_balance?: never
           streak?: number
           telegram_id?: number
+          total_ads_watched?: number
           username?: string | null
           vip?: boolean
           xp?: number
@@ -292,6 +322,73 @@ export type Database = {
           {
             foreignKeyName: "referrals_inviter_id_fkey"
             columns: ["inviter_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["telegram_id"]
+          },
+        ]
+      }
+      social_task_claims: {
+        Row: {
+          created_at: string
+          player_id: number
+          reward_stars: number
+          task_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          player_id: number
+          reward_stars: number
+          task_id: string
+        }
+        Update: {
+          created_at?: string
+          player_id?: number
+          reward_stars?: number
+          task_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_task_claims_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["telegram_id"]
+          },
+        ]
+      }
+      sponsored_task_claims: {
+        Row: {
+          campaign_id: string
+          created_at: string
+          player_id: number
+          reward_stars: number
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id: string
+          created_at?: string
+          player_id: number
+          reward_stars: number
+        }
+        Update: {
+          campaign_id?: string
+          created_at?: string
+          player_id?: number
+          reward_stars?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sponsored_task_claims_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "ad_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sponsored_task_claims_player_id_fkey"
+            columns: ["player_id"]
             isOneToOne: false
             referencedRelation: "players"
             referencedColumns: ["telegram_id"]
@@ -547,6 +644,14 @@ export type Database = {
       }
       claim_referral: {
         Args: { _milestone: number; _player: number }
+        Returns: Json
+      }
+      claim_social_task: {
+        Args: { _player: number; _task_id: string }
+        Returns: Json
+      }
+      claim_sponsored_task: {
+        Args: { _campaign_id: string; _player: number }
         Returns: Json
       }
       game_action: {

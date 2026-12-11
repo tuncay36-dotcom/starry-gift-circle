@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
 import { GIFTS } from "@/lib/gifts";
-import { STORE, USDT_WALLET, WHEEL, levelOf } from "@/lib/economy";
+import { STORE, USDT_WALLET, WHEEL, formatStars, levelOf } from "@/lib/economy";
 import { createGift, getState, setPool } from "@/lib/game.functions";
 import { gameAction, purchaseStars, submitUsdt } from "@/lib/rewards.functions";
 import { TransactionHistory } from "./transaction-history";
@@ -30,22 +30,41 @@ function telegram() {
   return (window as unknown as { Telegram?: { WebApp?: WebApp } }).Telegram?.WebApp;
 }
 
+let telegramScriptPromise: Promise<void> | null = null;
+function loadTelegramScript(): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  if (telegram()) return Promise.resolve();
+  if (!telegramScriptPromise) {
+    telegramScriptPromise = new Promise<void>((resolve) => {
+      const script = document.createElement("script");
+      script.src = "https://telegram.org/js/telegram-web-app.js";
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () => resolve();
+      document.head.appendChild(script);
+    });
+  }
+  return telegramScriptPromise;
+}
+
 const guest = {
   userId: 0, name: "Player", balance: 0, inPool: false, poolSize: 0,
   xp: 0, level: 1, vip: false, boosted: false, permanentBoost: false,
   freeSpin: true, vipSpin: false, paidSpins: 0, checkedIn: false, streak: 0,
+  adsWatchedToday: 0, completedSocialTasks: [],
   referrals: 0, totalReferrals: 0, claimedMilestones: [], poolMultiplier: 1,
   weeklyPool: 0, weeklyEndsAt: "", isAdmin: false, leaders: [], requests: [],
-  purchases: [], history: [], tasks: [], withdrawals: [], campaigns: [],
+  purchases: [], history: [], tasks: [], sponsoredTasks: [], withdrawals: [], campaigns: [],
 } satisfies Awaited<ReturnType<typeof getState>>;
 
 function useCountdown(endsAt: string) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
+    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
-  if (!endsAt) return "--:--:--";
+  if (!endsAt || now === null) return "--:--:--";
   const seconds = Math.max(0, Math.floor((new Date(endsAt).getTime() - now) / 1000));
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
@@ -77,13 +96,20 @@ export function GameApp({ screen, rewardTab = "referrals" }: { screen: Screen; r
   const usdtFn = useServerFn(submitUsdt);
 
   useEffect(() => {
-    const wa = telegram();
-    if (wa?.initData) {
-      wa.ready();
-      wa.expand();
-      setInitData(wa.initData);
-    }
-    setChecked(true);
+    let cancelled = false;
+    void loadTelegramScript().then(() => {
+      if (cancelled) return;
+      const wa = telegram();
+      if (wa?.initData) {
+        wa.ready();
+        wa.expand();
+        setInitData(wa.initData);
+      }
+      setChecked(true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const state = useQuery({
@@ -196,7 +222,7 @@ export function GameApp({ screen, rewardTab = "referrals" }: { screen: Screen; r
       <header className="app-header">
         <Link to="/" className="brand"><span className="brand-mark"><Gem /></span><span>GameLevel</span></Link>
         <div className="header-actions">
-          <span className="level-pill">Lvl {level.level} · {xp.toLocaleString()} XP</span>
+          <span className="level-pill">Lvl {level.level} · {xp.toLocaleString("en-US")} XP</span>
           {s.isAdmin ? <button className="admin-toggle" aria-label="Toggle admin review center" onClick={() => setAdmin((value) => !value)}><ShieldCheck /></button> : null}
         </div>
       </header>
@@ -207,11 +233,11 @@ export function GameApp({ screen, rewardTab = "referrals" }: { screen: Screen; r
       {canAdmin && initData ? <AdminHub initData={initData} onClose={() => setAdmin(false)} /> : <>
         <div className="content-wrap">
           <section className="screen-heading"><span className="eyebrow"><Zap /> Season 01 · Neon arena</span><h1>{titles[screen][0]} <span>{titles[screen][1]}</span></h1><p>{titles[screen][2]}</p></section>
-          {state.data ? <div className="player-line"><strong>{s.name}{s.vip ? " · VIP" : ""}</strong><span>{s.balance.toLocaleString()} Stars · {s.paidSpins} tickets</span></div> : null}
+          {state.data ? <div className="player-line"><strong>{s.name}{s.vip ? " · VIP" : ""}</strong><span>{formatStars(s.balance)} Stars · {s.paidSpins} tickets</span></div> : null}
 
           {screen === "play" ? <div className="screen-stack">
-            <section className="neon-card weekly-card"><div><span className="card-kicker"><Crown /> Weekly VIP Pool</span><h2 className="pool-value">{s.weeklyPool.toLocaleString(undefined, { maximumFractionDigits: 2 })} Stars</h2><p>40% of weekly Stars revenue · Your share {s.poolMultiplier}x</p></div><div className="pool-countdown"><strong>{countdown}</strong><small>until reset</small></div></section>
-            <div className="xp-block"><div className="xp-label"><strong>Level {level.level}</strong><span>{level.progress.toLocaleString()} / {level.required.toLocaleString()} XP</span></div><progress className="xp-progress" value={level.progress} max={level.required} /></div>
+            <section className="neon-card weekly-card"><div><span className="card-kicker"><Crown /> Weekly VIP Pool</span><h2 className="pool-value">{formatStars(s.weeklyPool)} Stars</h2><p>40% of weekly Stars revenue · Your share {s.poolMultiplier}x</p></div><div className="pool-countdown"><strong>{countdown}</strong><small>until reset</small></div></section>
+            <div className="xp-block"><div className="xp-label"><strong>Level {level.level}</strong><span>{level.progress.toLocaleString("en-US")} / {level.required.toLocaleString("en-US")} XP</span></div><progress className="xp-progress" value={level.progress} max={level.required} /></div>
             <section className="crystal-scene">
               {particles.map((particle) => <span key={particle.id} className="xp-particle" style={{ "--drift": `${particle.drift}px` } as CSSProperties}>+{particle.value} XP</span>)}
               <button ref={crystal} className="crystal-button" aria-label={`Tap crystal to earn ${mult} XP`} onClick={tap}><Gem /></button>
@@ -219,8 +245,8 @@ export function GameApp({ screen, rewardTab = "referrals" }: { screen: Screen; r
               <span className="sync-status">{progress.pending ? `${progress.pending} ${progress.pending === 1 ? "tap" : "taps"} saving…` : "Progress synced securely"}</span>
             </section>
             <div className="quick-grid">
-              <Link to="/store" className="neon-card quick-card"><Crown /><strong>1 Star VIP</strong><small>2x XP + daily spin</small></Link>
-              <Link to="/rewards" search={{ tab: "tasks" }} className="neon-card quick-card"><Youtube /><strong>YouTube Tasks</strong><small>Proof-reviewed rewards</small></Link>
+              <Link to="/store" className="neon-card quick-card"><Crown /><strong>{STORE.vip.stars} Stars VIP</strong><small>2x XP + daily spin</small></Link>
+              <Link to="/rewards" search={{ tab: "tasks" }} className="neon-card quick-card"><Youtube /><strong>Tasks &amp; Ads</strong><small>Watch ads &amp; earn Stars</small></Link>
             </div>
             <section className="neon-card pool-card"><div><h2><Users /> Gift Pool</h2><p>{s.poolSize} members · Random recipient matching</p></div><Button variant={s.inPool ? "secondary" : "default"} disabled={pool.isPending} onClick={() => { if (requireTelegram()) pool.mutate(!s.inPool); }}>{s.inPool ? "Leave" : "Join pool"}</Button></section>
             <div className="section-title"><h2><Gift /> Send a gift</h2><span>85% to recipient</span></div>
@@ -239,8 +265,8 @@ export function GameApp({ screen, rewardTab = "referrals" }: { screen: Screen; r
           {screen === "rewards" ? <RewardsHub key={rewardTab} state={s} initData={initData ?? ""} refresh={refresh} initialTab={rewardTab} /> : null}
 
           {screen === "store" ? <div className="screen-stack">
-            <section className="neon-card store-card vip"><div className="store-card-head"><div><span className="card-kicker"><Crown /> Most popular</span><h2>VIP Pass</h2></div><div className="store-price">{STORE.vip.stars} Star<small>or {STORE.vip.usdt} USDT</small></div></div><ul className="benefit-list"><li><Check />2x XP on every tap</li><li><Check />1 extra daily wheel spin</li><li><Check />Weekly VIP reward pool access</li><li><Check />Withdrawals unlocked</li></ul><div className="store-actions"><Button className="gold-button" disabled={s.vip || purchase.isPending} onClick={() => { if (requireTelegram()) purchase.mutate("vip"); }}><Star />{s.vip ? "VIP active" : `${STORE.vip.stars} Star`}</Button>{!s.vip ? <Button variant="outline" className="outline-payment" onClick={() => setUsdt("vip")}><Wallet />{STORE.vip.usdt} USDT</Button> : null}</div></section>
-            <section className="neon-card store-card"><div className="store-card-head"><div><span className="card-kicker"><Zap /> Power bundle</span><h2>Mega Pack</h2></div><div className="store-price">{STORE.mega.stars} Stars<small>or {STORE.mega.usdt} USDT</small></div></div><ul className="benefit-list"><li><Check />VIP Pass included</li><li><Check />{STORE.mega.spins} Spin Tickets</li><li><Check />{STORE.mega.xp.toLocaleString()} XP</li></ul><div className="store-actions"><Button className="neon-button" disabled={purchase.isPending} onClick={() => { if (requireTelegram()) purchase.mutate("mega"); }}><Star />{STORE.mega.stars} Stars</Button><Button variant="outline" className="outline-payment" onClick={() => setUsdt("mega")}><Wallet />{STORE.mega.usdt} USDT</Button></div></section>
+            <section className="neon-card store-card vip"><div className="store-card-head"><div><span className="card-kicker"><Crown /> Most popular</span><h2>VIP Pass</h2></div><div className="store-price">{STORE.vip.stars} Stars<small>or {STORE.vip.usdt} USDT</small></div></div><ul className="benefit-list"><li><Check />2x XP on every tap</li><li><Check />1 extra daily wheel spin</li><li><Check />Weekly VIP reward pool access</li><li><Check />Withdrawals unlocked</li></ul><div className="store-actions"><Button className="gold-button" disabled={s.vip || purchase.isPending} onClick={() => { if (requireTelegram()) purchase.mutate("vip"); }}><Star />{s.vip ? "VIP active" : `${STORE.vip.stars} Stars`}</Button>{!s.vip ? <Button variant="outline" className="outline-payment" onClick={() => setUsdt("vip")}><Wallet />{STORE.vip.usdt} USDT</Button> : null}</div></section>
+            <section className="neon-card store-card"><div className="store-card-head"><div><span className="card-kicker"><Zap /> Power bundle</span><h2>Mega Pack</h2></div><div className="store-price">{STORE.mega.stars} Stars<small>or {STORE.mega.usdt} USDT</small></div></div><ul className="benefit-list"><li><Check />VIP Pass included</li><li><Check />{STORE.mega.spins} Spin Tickets</li><li><Check />{STORE.mega.xp.toLocaleString("en-US")} XP</li></ul><div className="store-actions"><Button className="neon-button" disabled={purchase.isPending} onClick={() => { if (requireTelegram()) purchase.mutate("mega"); }}><Star />{STORE.mega.stars} Stars</Button><Button variant="outline" className="outline-payment" onClick={() => setUsdt("mega")}><Wallet />{STORE.mega.usdt} USDT</Button></div></section>
             <TransactionHistory title="Payment history" rows={[...s.requests.map((row) => ({ id: row.id, label: `${row.product === "vip" ? "VIP Pass" : "Mega Pack"} · ${STORE[row.product === "vip" ? "vip" : "mega"].usdt} USDT`, detail: row.txid, status: row.status, createdAt: row.created_at, received: false })), ...s.purchases.map((row) => ({ id: row.id, label: `${row.product === "vip" ? "VIP Pass" : row.product === "mega" ? "Mega Pack" : "Wheel spin"} · ${row.amount} Stars`, detail: "Telegram Stars", status: row.status, createdAt: row.created_at, received: false }))].sort((a, b) => b.createdAt.localeCompare(a.createdAt))} />
           </div> : null}
         </div>

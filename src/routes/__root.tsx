@@ -90,7 +90,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@Lovable" },
     ],
-    scripts: [{ src: "https://telegram.org/js/telegram-web-app.js" }],
     links: [
       {
         rel: "stylesheet",
@@ -109,11 +108,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <HeadContent />
       </head>
-      <body className="font-sans">
+      <body className="font-sans" suppressHydrationWarning>
         {children}
         <Scripts />
       </body>

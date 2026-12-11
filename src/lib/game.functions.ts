@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import type { AdPlatform } from "@/config/advertise";
 import { GIFTS, splitAmount } from "./gifts";
 
 const auth = z.object({ initData: z.string().min(1).max(16000) });
@@ -14,8 +15,8 @@ export const getState = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { user, db } = await ctx(data.initData);
     const today = new Date().toISOString().slice(0, 10);
-    const [meResult, poolResult, giftsResult, refResult, leadersResult, adminResult, requestsResult, purchasesResult, claimsResult, weeklyResult, tasksResult, submissionsResult, withdrawalsResult, campaignsResult] = await Promise.all([
-      db.from("players").select("stars_balance,game_level,spin_tickets,in_pool,first_name,xp,vip,boost_until,last_free_spin,last_vip_spin,last_checkin,streak,pool_multiplier,permanent_xp_boost").eq("telegram_id", user.id).single(),
+    const [meResult, poolResult, giftsResult, refResult, leadersResult, adminResult, requestsResult, purchasesResult, claimsResult, weeklyResult, tasksResult, submissionsResult, withdrawalsResult, campaignsResult, socialResult, activeCampaignsResult, sponsoredClaimsResult] = await Promise.all([
+      db.from("players").select("stars_balance,game_level,spin_tickets,in_pool,first_name,xp,vip,boost_until,last_free_spin,last_vip_spin,last_checkin,streak,pool_multiplier,permanent_xp_boost,ads_watched_today,ads_watched_date").eq("telegram_id", user.id).single(),
       db.from("players").select("telegram_id", { count: "exact", head: true }).eq("in_pool", true),
       db.from("gifts").select("id,sender_id,recipient_id,gift_type,amount,net,status,created_at,paid_at").or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`).order("created_at", { ascending: false }).limit(20),
       db.from("referrals").select("invitee_id").eq("inviter_id", user.id),
@@ -28,9 +29,12 @@ export const getState = createServerFn({ method: "POST" })
       db.from("youtube_tasks").select("id,title,url,reward_type,reward_amount").eq("status", "active").order("created_at", { ascending: false }).limit(20),
       db.from("task_submissions").select("task_id,status").eq("player_id", user.id),
       db.from("withdrawals").select("id,amount,method,destination,status,created_at,reviewed_at").eq("player_id", user.id).order("created_at", { ascending: false }).limit(30),
-      db.from("ad_campaigns").select("id,youtube_url,payment_method,status,created_at").eq("advertiser_id", user.id).order("created_at", { ascending: false }).limit(20),
+      db.from("ad_campaigns").select("id,platform,title,target_url,youtube_url,target_clicks,current_clicks,price_usdt,txid,payment_method,status,created_at").eq("advertiser_id", user.id).order("created_at", { ascending: false }).limit(20),
+      db.from("social_task_claims").select("task_id").eq("player_id", user.id),
+      db.from("ad_campaigns").select("id,platform,title,target_url,youtube_url,target_clicks,current_clicks,reward_stars").eq("status", "active").order("created_at", { ascending: false }).limit(30),
+      db.from("sponsored_task_claims").select("campaign_id").eq("player_id", user.id),
     ]);
-    for (const result of [meResult, poolResult, giftsResult, refResult, leadersResult, adminResult, requestsResult, purchasesResult, claimsResult, weeklyResult, tasksResult, submissionsResult, withdrawalsResult, campaignsResult]) {
+    for (const result of [meResult, poolResult, giftsResult, refResult, leadersResult, adminResult, requestsResult, purchasesResult, claimsResult, weeklyResult, tasksResult, submissionsResult, withdrawalsResult, campaignsResult, socialResult, activeCampaignsResult, sponsoredClaimsResult]) {
       if (result.error) {
         console.error("GameLevel state read failed", result.error);
         throw new Error("Could not load game data");
@@ -38,7 +42,7 @@ export const getState = createServerFn({ method: "POST" })
     }
     const referralIds = (refResult.data ?? []).map((row) => row.invitee_id);
     const qualifiedResult = referralIds.length
-      ? await db.from("players").select("telegram_id", { count: "exact", head: true }).in("telegram_id", referralIds).or("vip.eq.true,xp.gte.1000")
+      ? await db.from("players").select("telegram_id", { count: "exact", head: true }).in("telegram_id", referralIds).gte("total_ads_watched", 5).or("vip.eq.true,xp.gte.1000")
       : { count: 0, error: null };
     if (qualifiedResult.error) throw new Error("Could not load referrals");
 
@@ -51,6 +55,8 @@ export const getState = createServerFn({ method: "POST" })
     const nameOf = (id: number) => names?.find((n) => n.telegram_id === id)?.first_name ?? "Player";
     const weekly = weeklyResult.data?.[0];
 
+    const completedSponsoredIds = new Set((sponsoredClaimsResult.data ?? []).map((row) => row.campaign_id));
+
     return {
       userId: user.id,
       xp: me?.xp ?? 0,
@@ -62,6 +68,8 @@ export const getState = createServerFn({ method: "POST" })
       paidSpins: me?.spin_tickets ?? 0,
       checkedIn: me?.last_checkin === today,
       streak: me?.streak ?? 0,
+      adsWatchedToday: me?.ads_watched_date === today ? (me?.ads_watched_today ?? 0) : 0,
+      completedSocialTasks: (socialResult.data ?? []).map((row) => row.task_id),
       referrals: qualifiedResult.count ?? 0,
       totalReferrals: referralIds.length,
       claimedMilestones: (claimsResult.data ?? []).map((row) => row.milestone),
@@ -75,12 +83,29 @@ export const getState = createServerFn({ method: "POST" })
       purchases: purchasesResult.data ?? [],
       tasks: (tasksResult.data ?? []).map((task) => ({
         ...task,
+        reward_amount: Number(task.reward_amount),
         submissionStatus: submissionsResult.data?.find((submission) => submission.task_id === task.id)?.status ?? null,
       })),
-      withdrawals: withdrawalsResult.data ?? [],
-      campaigns: campaignsResult.data ?? [],
+      sponsoredTasks: (activeCampaignsResult.data ?? [])
+        .filter((row) => row.current_clicks < row.target_clicks)
+        .map((row) => ({
+          id: row.id,
+          platform: row.platform as AdPlatform,
+          title: row.title,
+          url: row.target_url || row.youtube_url,
+          targetClicks: row.target_clicks,
+          currentClicks: row.current_clicks,
+          remainingClicks: Math.max(0, row.target_clicks - row.current_clicks),
+          rewardStars: Number(row.reward_stars),
+          completed: completedSponsoredIds.has(row.id),
+        })),
+      withdrawals: (withdrawalsResult.data ?? []).map((row) => ({ ...row, amount: Number(row.amount) })),
+      campaigns: (campaignsResult.data ?? []).map((row) => ({
+        ...row,
+        price_usdt: Number(row.price_usdt),
+      })),
       name: me?.first_name ?? user.first_name,
-      balance: me?.stars_balance ?? 0,
+      balance: Number(me?.stars_balance ?? 0),
       inPool: me?.in_pool ?? false,
       poolSize: poolResult.count ?? 0,
       history: gifts.map((g) => ({

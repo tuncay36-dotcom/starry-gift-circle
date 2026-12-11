@@ -50,6 +50,27 @@
       "when": 1796901569055,
       "tag": "0006_allow_mega_star_purchases",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796995200000,
+      "tag": "0007_decimal_stars_tasks_ads_withdrawals",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796998800000,
+      "tag": "0008_security_wheel_vip_referrals",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797002400000,
+      "tag": "0009_sponsored_ad_campaigns",
+      "breakpoints": true
     }
   ]
 }

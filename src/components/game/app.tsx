@@ -1,286 +1,318 @@
-import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, Crown, Flame, Gem, Gift, Home, RotateCw, ShieldCheck, Star, Store, Trophy, Users, Wallet, X, Youtube, Zap } from "lucide-react";
+import { Crown, Gem, Home, RotateCw, Sparkles, Store, Trophy, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { Button } from "@/components/ui/button";
-import { GIFTS } from "@/lib/gifts";
-import { STORE, USDT_WALLET, WHEEL, formatStars, levelOf } from "@/lib/economy";
-import { createGift, getState, setPool } from "@/lib/game.functions";
-import { gameAction, purchaseStars, submitUsdt } from "@/lib/rewards.functions";
-import { TransactionHistory } from "./transaction-history";
-import { useTapProgress } from "./use-tap-progress";
+import {
+  addHistory, loadLocalState, saveLocalState,
+  type LocalGameState,
+} from "@/lib/local-engine";
 import { RewardsHub, type RewardTab } from "./rewards-hub";
-import { AdminHub } from "./admin-hub";
 
 export type Screen = "play" | "wheel" | "rewards" | "store";
-type WebApp = {
-  initData: string;
-  ready: () => void;
-  expand: () => void;
-  openInvoice: (url: string, cb: (status: string) => void) => void;
-  openTelegramLink?: (url: string) => void;
-  HapticFeedback?: { impactOccurred: (style: string) => void };
-};
 
-function telegram() {
-  return (window as unknown as { Telegram?: { WebApp?: WebApp } }).Telegram?.WebApp;
-}
+const WHEEL_PRIZES = [
+  { label: "+0.10 Stars", stars: 0.1, xp: 0 },
+  { label: "+50 XP", stars: 0, xp: 50 },
+  { label: "+0.25 Stars", stars: 0.25, xp: 0 },
+  { label: "+100 XP", stars: 0, xp: 100 },
+  { label: "+0.50 Stars", stars: 0.5, xp: 0 },
+  { label: "+200 XP", stars: 0, xp: 200 },
+];
 
-let telegramScriptPromise: Promise<void> | null = null;
-function loadTelegramScript(): Promise<void> {
-  if (typeof window === "undefined") return Promise.resolve();
-  if (telegram()) return Promise.resolve();
-  if (!telegramScriptPromise) {
-    telegramScriptPromise = new Promise<void>((resolve) => {
-      const script = document.createElement("script");
-      script.src = "https://telegram.org/js/telegram-web-app.js";
-      script.async = true;
-      script.onload = () => resolve();
-      script.onerror = () => resolve();
-      document.head.appendChild(script);
-    });
-  }
-  return telegramScriptPromise;
-}
-
-const guest = {
-  userId: 0, name: "Player", balance: 0, inPool: false, poolSize: 0,
-  xp: 0, level: 1, vip: false, boosted: false, permanentBoost: false,
-  freeSpin: true, vipSpin: false, paidSpins: 0, checkedIn: false, streak: 0,
-  adsWatchedToday: 0, completedSocialTasks: [],
-  referrals: 0, totalReferrals: 0, claimedMilestones: [], poolMultiplier: 1,
-  weeklyPool: 0, weeklyEndsAt: "", isAdmin: false, leaders: [], requests: [],
-  purchases: [], history: [], tasks: [], sponsoredTasks: [], withdrawals: [], campaigns: [],
-} satisfies Awaited<ReturnType<typeof getState>>;
-
-function useCountdown(endsAt: string) {
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, []);
-  if (!endsAt || now === null) return "--:--:--";
-  const seconds = Math.max(0, Math.floor((new Date(endsAt).getTime() - now) / 1000));
-  const days = Math.floor(seconds / 86400);
-  const hours = Math.floor((seconds % 86400) / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  return `${days}d ${String(hours).padStart(2, "0")}h ${String(minutes).padStart(2, "0")}m`;
-}
-
-export function GameApp({ screen, rewardTab = "referrals" }: { screen: Screen; rewardTab?: RewardTab }) {
-  const [initData, setInitData] = useState<string | null>(null);
-  const [checked, setChecked] = useState(false);
-  const [admin, setAdmin] = useState(false);
-  const [usdt, setUsdt] = useState<"vip" | "mega" | null>(null);
-  const [txid, setTxid] = useState("");
-  const [copied, setCopied] = useState(false);
+export function GameApp({
+  screen, rewardTab = "referrals",
+}: {
+  screen: Screen;
+  rewardTab?: RewardTab;
+}) {
+  const [s, setS] = useState<LocalGameState>(() => loadLocalState());
   const [spinning, setSpinning] = useState(false);
   const [wheelResult, setWheelResult] = useState("");
   const [particles, setParticles] = useState<{ id: number; drift: number; value: number }[]>([]);
-  const wheelRef = useRef<SVGSVGElement>(null);
+  const wheelRef = useRef<HTMLDivElement>(null);
   const rotation = useRef(0);
   const crystal = useRef<HTMLButtonElement>(null);
   const particleId = useRef(0);
 
-  const qc = useQueryClient();
-  const fetchState = useServerFn(getState);
-  const poolFn = useServerFn(setPool);
-  const giftFn = useServerFn(createGift);
-  const actionFn = useServerFn(gameAction);
-  const starsFn = useServerFn(purchaseStars);
-  const usdtFn = useServerFn(submitUsdt);
+  const refresh = () => { setS(loadLocalState()); };
 
   useEffect(() => {
-    let cancelled = false;
-    void loadTelegramScript().then(() => {
-      if (cancelled) return;
-      const wa = telegram();
-      if (wa?.initData) {
-        wa.ready();
-        wa.expand();
-        setInitData(wa.initData);
-      }
-      setChecked(true);
-    });
-    return () => {
-      cancelled = true;
-    };
+    const wa = (window as unknown as { Telegram?: { WebApp?: { ready?: () => void; expand?: () => void } } }).Telegram?.WebApp;
+    wa?.ready?.();
+    wa?.expand?.();
+    setS(loadLocalState());
   }, []);
 
-  const state = useQuery({
-    queryKey: ["state", initData],
-    queryFn: () => fetchState({ data: { initData: initData ?? "" } }),
-    enabled: Boolean(initData),
-    refetchInterval: 8000,
-    retry: 1,
-  });
-  const s = state.data ?? guest;
-  const refresh = () => qc.invalidateQueries({ queryKey: ["state"] });
-  const canAdmin = Boolean(admin && initData && s.isAdmin);
-  const progress = useTapProgress({
-    userId: initData ? s.userId : 0,
-    send: (batch) => actionFn({ data: { initData: initData ?? "", action: "tap", ...batch } }),
-    onSaved: refresh,
-    onError: (error) => toast.error(`Progress not saved: ${error.message}. Your taps are still queued.`),
-  });
-  const requireTelegram = () => {
-    if (!initData) { toast("Open GameLevel in Telegram to play"); return false; }
-    return true;
-  };
-  const error = (e: Error) => toast.error(e.message || "Please try again");
-
-  const pool = useMutation({
-    mutationFn: (join: boolean) => poolFn({ data: { initData: initData ?? "", join } }),
-    onSuccess: refresh,
-    onError: error,
-  });
-
-  function invoice(link: string, success: string) {
-    const wa = telegram();
-    if (!wa?.openInvoice) { toast.error("Open in Telegram to pay with Stars"); return; }
-    wa.openInvoice(link, (status) => {
-      if (status === "paid") {
-        toast.success(success);
-        void refresh();
-        window.setTimeout(() => void refresh(), 1500);
-      } else if (status === "failed") toast.error("Payment failed");
-    });
-  }
-
-  const gift = useMutation({
-    mutationFn: (giftId: string) => giftFn({ data: { initData: initData ?? "", giftId } }),
-    onSuccess: (result) => {
-      if ("error" in result) toast.error(result.error);
-      else invoice(result.link, `Gift sent to ${result.recipient}`);
-    },
-    onError: error,
-  });
-  const purchase = useMutation({
-    mutationFn: (product: "vip" | "mega" | "spin") => starsFn({ data: { initData: initData ?? "", product } }),
-    onSuccess: (result) => invoice(result.link, "Payment received"),
-    onError: error,
-  });
-  const submit = useMutation({
-    mutationFn: (product: "vip" | "mega") => usdtFn({ data: { initData: initData ?? "", product, txid } }),
-    onSuccess: () => {
-      toast.success("USDT payment submitted for review");
-      setUsdt(null);
-      setTxid("");
-      void refresh();
-    },
-    onError: error,
-  });
-
   const mult = s.permanentBoost ? 3 : s.vip || s.boosted ? 2 : 1;
+
   function tap() {
-    if (!requireTelegram() || !state.data || !progress.add()) return;
-    telegram()?.HapticFeedback?.impactOccurred("light");
-    crystal.current?.animate([{ transform: "scale(1)" }, { transform: "scale(.94)" }, { transform: "scale(1)" }], { duration: 220 });
+    const next = loadLocalState();
+    next.xp += mult;
+    if (next.xp % 100 === 0) next.balance = Number((next.balance + 0.01).toFixed(2));
+    saveLocalState(next);
+    setS(next);
+
+    crystal.current?.animate(
+      [{ transform: "scale(1)" }, { transform: "scale(.93)" }, { transform: "scale(1)" }],
+      { duration: 180 }
+    );
     const id = ++particleId.current;
-    const drift = Math.round(Math.random() * 100 - 50);
-    setParticles((items) => [...items.slice(-7), { id, drift, value: mult }]);
-    window.setTimeout(() => setParticles((items) => items.filter((item) => item.id !== id)), 900);
+    const drift = Math.round(Math.random() * 80 - 40);
+    setParticles((items) => [...items.slice(-6), { id, drift, value: mult }]);
+    window.setTimeout(() => {
+      setParticles((items) => items.filter((item) => item.id !== id));
+    }, 800);
   }
 
-  async function spin() {
-    if (!requireTelegram() || spinning) return;
+  function spin() {
+    if (spinning) return;
+    const current = loadLocalState();
+    if (!current.freeSpin && current.paidSpins <= 0) {
+      toast.error("No spins left! Get more in Store.");
+      return;
+    }
     setSpinning(true);
     setWheelResult("");
-    try {
-      const result = await actionFn({ data: { initData: initData ?? "", id: crypto.randomUUID(), action: "spin" } });
-      const target = 360 - ((result.index ?? 0) * 60 + 30);
-      const next = rotation.current + 1800 + ((target - (rotation.current % 360) + 360) % 360);
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      const animation = wheelRef.current?.animate([{ transform: `rotate(${rotation.current}deg)` }, { transform: `rotate(${next}deg)` }], { duration: reduced ? 0 : 4200, easing: "cubic-bezier(.12,.7,.15,1)", fill: "forwards" });
-      await animation?.finished;
-      rotation.current = next;
-      setWheelResult(result.label ?? "Spin complete");
-      await refresh();
-    } catch (e) { error(e instanceof Error ? e : new Error("Spin unavailable")); }
-    finally { setSpinning(false); }
+
+    const index = Math.floor(Math.random() * WHEEL_PRIZES.length);
+    const prize = WHEEL_PRIZES[index];
+    const target = 360 - (index * 60 + 30);
+    const nextDeg = rotation.current + 1440 + ((target - (rotation.current % 360) + 360) % 360);
+    rotation.current = nextDeg;
+
+    if (wheelRef.current) {
+      wheelRef.current.style.transition = "transform 3s cubic-bezier(0.2, 0.8, 0.2, 1)";
+      wheelRef.current.style.transform = `rotate(${nextDeg}deg)`;
+    }
+
+    window.setTimeout(() => {
+      const updated = loadLocalState();
+      if (updated.freeSpin) updated.freeSpin = false;
+      else if (updated.paidSpins > 0) updated.paidSpins -= 1;
+
+      if (prize.stars > 0) {
+        updated.balance = Number((updated.balance + prize.stars).toFixed(2));
+        addHistory(updated, `Wheel: ${prize.label}`, prize.stars);
+      }
+      if (prize.xp > 0) updated.xp += prize.xp;
+
+      saveLocalState(updated);
+      setS(updated);
+      setWheelResult(prize.label);
+      setSpinning(false);
+      toast.success(`You won ${prize.label}!`);
+    }, 3100);
   }
 
-  const xp = s.xp + progress.pending * mult;
-  const level = levelOf(xp);
-  const countdown = useCountdown(s.weeklyEndsAt);
-  const noSpins = !s.freeSpin && !s.vipSpin && s.paidSpins <= 0;
-  const titles: Record<Screen, [string, string, string]> = {
-    play: ["Tap. Charge.", "Level up.", "Build your streak and grow the weekly pool."],
-    wheel: ["A little luck.", "A golden reward.", "Free daily spins, with an extra spin for VIP."],
-    rewards: ["Show up.", "Level up.", "Invite friends, complete tasks and withdraw rewards."],
-    store: ["Make every", "tap count.", "Simple prices. Instant Stars delivery after payment."],
-  };
+  function buyItem(type: "vip" | "boost" | "spin", cost: number) {
+    const current = loadLocalState();
+    if (current.balance < cost) {
+      toast.error(`Need ${cost} Stars! Complete tasks to earn.`);
+      return;
+    }
+    current.balance = Number((current.balance - cost).toFixed(2));
+    if (type === "vip") {
+      current.vip = true;
+      addHistory(current, "Activated VIP (2x)", -cost);
+      toast.success("VIP 2x Boost activated!");
+    } else if (type === "boost") {
+      current.permanentBoost = true;
+      addHistory(current, "Activated Permanent 3x", -cost);
+      toast.success("Permanent 3x Boost activated!");
+    } else {
+      current.paidSpins += 1;
+      addHistory(current, "Bought +1 Wheel Spin", -cost);
+      toast.success("+1 Wheel Spin added!");
+    }
+    saveLocalState(current);
+    setS(current);
+  }
+  const levelProgress = s.xp % 1000;
 
   return (
-    <main className="game-shell">
-      <Toaster />
-      <header className="app-header">
-        <Link to="/" className="brand"><span className="brand-mark"><Gem /></span><span>GameLevel</span></Link>
-        <div className="header-actions">
-          <span className="level-pill">Lvl {level.level} · {xp.toLocaleString("en-US")} XP</span>
-          {s.isAdmin ? <button className="admin-toggle" aria-label="Toggle admin review center" onClick={() => setAdmin((value) => !value)}><ShieldCheck /></button> : null}
-        </div>
-      </header>
+    <div className="min-h-screen bg-[#090d16] text-white">
+      <Toaster position="top-center" />
 
-      {initData && state.isPending ? <p role="status" className="loading-copy">Loading saved progress…</p> : null}
-      {state.isError ? <div role="alert" className="error-banner"><span>Could not load saved progress.</span><Button size="sm" variant="outline" onClick={() => void state.refetch()}>Retry</Button></div> : null}
-
-      {canAdmin && initData ? <AdminHub initData={initData} onClose={() => setAdmin(false)} /> : <>
-        <div className="content-wrap">
-          <section className="screen-heading"><span className="eyebrow"><Zap /> Season 01 · Neon arena</span><h1>{titles[screen][0]} <span>{titles[screen][1]}</span></h1><p>{titles[screen][2]}</p></section>
-          {state.data ? <div className="player-line"><strong>{s.name}{s.vip ? " · VIP" : ""}</strong><span>{formatStars(s.balance)} Stars · {s.paidSpins} tickets</span></div> : null}
-
-          {screen === "play" ? <div className="screen-stack">
-            <section className="neon-card weekly-card"><div><span className="card-kicker"><Crown /> Weekly VIP Pool</span><h2 className="pool-value">{formatStars(s.weeklyPool)} Stars</h2><p>40% of weekly Stars revenue · Your share {s.poolMultiplier}x</p></div><div className="pool-countdown"><strong>{countdown}</strong><small>until reset</small></div></section>
-            <div className="xp-block"><div className="xp-label"><strong>Level {level.level}</strong><span>{level.progress.toLocaleString("en-US")} / {level.required.toLocaleString("en-US")} XP</span></div><progress className="xp-progress" value={level.progress} max={level.required} /></div>
-            <section className="crystal-scene">
-              {particles.map((particle) => <span key={particle.id} className="xp-particle" style={{ "--drift": `${particle.drift}px` } as CSSProperties}>+{particle.value} XP</span>)}
-              <button ref={crystal} className="crystal-button" aria-label={`Tap crystal to earn ${mult} XP`} onClick={tap}><Gem /></button>
-              <strong className="tap-caption">{mult}x XP active · Tap the crystal</strong>
-              <span className="sync-status">{progress.pending ? `${progress.pending} ${progress.pending === 1 ? "tap" : "taps"} saving…` : "Progress synced securely"}</span>
-            </section>
-            <div className="quick-grid">
-              <Link to="/store" className="neon-card quick-card"><Crown /><strong>{STORE.vip.stars} Stars VIP</strong><small>2x XP + daily spin</small></Link>
-              <Link to="/rewards" search={{ tab: "tasks" }} className="neon-card quick-card"><Youtube /><strong>Tasks &amp; Ads</strong><small>Watch ads &amp; earn Stars</small></Link>
+      <div className="mx-auto max-w-md px-4 pt-4">
+        <header className="mb-5 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400">
+              <Gem className="h-5 w-5" />
             </div>
-            <section className="neon-card pool-card"><div><h2><Users /> Gift Pool</h2><p>{s.poolSize} members · Random recipient matching</p></div><Button variant={s.inPool ? "secondary" : "default"} disabled={pool.isPending} onClick={() => { if (requireTelegram()) pool.mutate(!s.inPool); }}>{s.inPool ? "Leave" : "Join pool"}</Button></section>
-            <div className="section-title"><h2><Gift /> Send a gift</h2><span>85% to recipient</span></div>
-            <div className="gift-grid">{GIFTS.map((item) => <button className="gift-item" key={item.id} disabled={gift.isPending} onClick={() => { if (requireTelegram()) gift.mutate(item.id); }}><span className="gift-emoji">{item.emoji}</span><strong>{item.name}</strong><span className="gift-price"><Star />{item.stars} Stars</span></button>)}</div>
-            <TransactionHistory title="Gift history" rows={s.history.map((row) => ({ id: row.id, label: `${row.sent ? "To" : "From"} ${row.other}`, detail: `${GIFTS.find((item) => item.id === row.giftType)?.name ?? row.giftType} · ${row.amount} Stars`, status: row.status, createdAt: row.paidAt ?? row.createdAt, received: !row.sent }))} />
-          </div> : null}
+            <div>
+              <div className="font-bold leading-tight">GameLevel</div>
+              <div className="text-xs text-amber-400 font-semibold">{s.balance.toFixed(2)} Stars</div>
+            </div>
+          </div>
 
-          {screen === "wheel" ? <div className="screen-stack">
-            <div className="wheel-scene"><span className="wheel-pointer" /><svg ref={wheelRef} viewBox="0 0 200 200" className="lucky-wheel"><circle cx="100" cy="100" r="98" className="wheel-rim" />{WHEEL.map((label, index) => <g key={label} transform={`rotate(${index * 60} 100 100)`}><path d="M100,100 L100,2 A98,98 0 0,1 184.87,51 Z" className={index % 2 ? "slice-dark" : "slice-gold"} /><text x="137" y="49" className="wheel-label-light" transform="rotate(30 137 49)" textAnchor="middle">{label}</text></g>)}</svg></div>
-            <div className="wheel-result">{wheelResult ? `🎉 ${wheelResult}` : noSpins ? "No spins left — get another below" : "Your next reward is one spin away"}</div>
-            <Button className="gold-button" disabled={spinning || noSpins} onClick={() => void spin()}><RotateCw />{spinning ? "Spinning…" : s.freeSpin ? "Spin free wheel" : s.vipSpin ? "Spin daily VIP wheel" : `Spin · ${s.paidSpins} tickets`}</Button>
-            {noSpins ? <Button className="neon-button" disabled={purchase.isPending} onClick={() => { if (requireTelegram()) purchase.mutate("spin"); }}><Star />Buy 1 spin · {STORE.spin.stars} Stars</Button> : null}
-            <TransactionHistory title="Payment history" rows={[...s.requests.map((row) => ({ id: row.id, label: `${row.product === "vip" ? "VIP Pass" : "Mega Pack"} · ${STORE[row.product === "vip" ? "vip" : "mega"].usdt} USDT`, detail: row.txid, status: row.status, createdAt: row.created_at, received: false })), ...s.purchases.map((row) => ({ id: row.id, label: `${row.product === "vip" ? "VIP Pass" : row.product === "mega" ? "Mega Pack" : "Wheel spin"} · ${row.amount} Stars`, detail: "Telegram Stars", status: row.status, createdAt: row.created_at, received: false }))].sort((a, b) => b.createdAt.localeCompare(a.createdAt))} />
-          </div> : null}
+          <div className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold text-slate-300">
+            Lvl {s.level} · {s.xp} XP
+          </div>
+        </header>
 
-          {screen === "rewards" ? <RewardsHub key={rewardTab} state={s} initData={initData ?? ""} refresh={refresh} initialTab={rewardTab} /> : null}
+        {screen === "play" && (
+          <div className="space-y-5 pb-24">
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-widest text-cyan-400">
+                ⚡ SEASON 01 · NEON ARENA
+              </div>
+              <h1 className="mt-1 text-3xl font-extrabold tracking-tight">
+                Tap. Charge. Level up.
+              </h1>
+              <p className="mt-1 text-sm text-slate-400">
+                Build your streak and grow your Stars balance.
+              </p>
+            </div>
 
-          {screen === "store" ? <div className="screen-stack">
-            <section className="neon-card store-card vip"><div className="store-card-head"><div><span className="card-kicker"><Crown /> Most popular</span><h2>VIP Pass</h2></div><div className="store-price">{STORE.vip.stars} Stars<small>or {STORE.vip.usdt} USDT</small></div></div><ul className="benefit-list"><li><Check />2x XP on every tap</li><li><Check />1 extra daily wheel spin</li><li><Check />Weekly VIP reward pool access</li><li><Check />Withdrawals unlocked</li></ul><div className="store-actions"><Button className="gold-button" disabled={s.vip || purchase.isPending} onClick={() => { if (requireTelegram()) purchase.mutate("vip"); }}><Star />{s.vip ? "VIP active" : `${STORE.vip.stars} Stars`}</Button>{!s.vip ? <Button variant="outline" className="outline-payment" onClick={() => setUsdt("vip")}><Wallet />{STORE.vip.usdt} USDT</Button> : null}</div></section>
-            <section className="neon-card store-card"><div className="store-card-head"><div><span className="card-kicker"><Zap /> Power bundle</span><h2>Mega Pack</h2></div><div className="store-price">{STORE.mega.stars} Stars<small>or {STORE.mega.usdt} USDT</small></div></div><ul className="benefit-list"><li><Check />VIP Pass included</li><li><Check />{STORE.mega.spins} Spin Tickets</li><li><Check />{STORE.mega.xp.toLocaleString("en-US")} XP</li></ul><div className="store-actions"><Button className="neon-button" disabled={purchase.isPending} onClick={() => { if (requireTelegram()) purchase.mutate("mega"); }}><Star />{STORE.mega.stars} Stars</Button><Button variant="outline" className="outline-payment" onClick={() => setUsdt("mega")}><Wallet />{STORE.mega.usdt} USDT</Button></div></section>
-            <TransactionHistory title="Payment history" rows={[...s.requests.map((row) => ({ id: row.id, label: `${row.product === "vip" ? "VIP Pass" : "Mega Pack"} · ${STORE[row.product === "vip" ? "vip" : "mega"].usdt} USDT`, detail: row.txid, status: row.status, createdAt: row.created_at, received: false })), ...s.purchases.map((row) => ({ id: row.id, label: `${row.product === "vip" ? "VIP Pass" : row.product === "mega" ? "Mega Pack" : "Wheel spin"} · ${row.amount} Stars`, detail: "Telegram Stars", status: row.status, createdAt: row.created_at, received: false }))].sort((a, b) => b.createdAt.localeCompare(a.createdAt))} />
-          </div> : null}
+            <div className="rounded-2xl border border-amber-500/20 bg-gradient-to-br from-amber-500/10 to-transparent p-4">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-1.5 text-xs font-bold uppercase text-amber-400">
+                  <Crown className="h-4 w-4" /> Weekly VIP Pool
+                </div>
+                <span className="text-xs text-slate-400">Active</span>
+              </div>
+              <div className="mt-2 text-2xl font-extrabold text-white">
+                {s.balance.toFixed(2)} Stars
+              </div>
+              <div className="mt-1 text-xs text-slate-400">
+                Tap multiplier: <span className="text-cyan-400 font-semibold">{mult}x XP</span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex justify-between text-xs font-semibold">
+                <span>Level {s.level}</span>
+                <span className="text-slate-400">{levelProgress} / 1,000 XP</span>
+              </div>
+              <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 transition-all duration-200"
+                  style={{ width: `${(levelProgress / 1000) * 100}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="relative flex justify-center py-6">
+              <button
+                ref={crystal}
+                onClick={tap}
+                className="relative flex h-44 w-44 items-center justify-center rounded-full border-2 border-cyan-400/40 bg-gradient-to-b from-cyan-500/20 to-slate-900 shadow-[0_0_50px_rgba(34,211,238,0.2)] active:scale-95"
+              >
+                <Gem className="h-20 w-20 text-cyan-400" />
+              </button>
+
+              {particles.map((p) => (
+                <span
+                  key={p.id}
+                  style={{ transform: `translateX(${p.drift}px)` }}
+                  className="pointer-events-none absolute top-4 animate-bounce text-lg font-extrabold text-cyan-300"
+                >
+                  +{p.value} XP
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {screen === "wheel" && (
+          <div className="space-y-5 pb-24 text-center">
+            <h2 className="text-2xl font-bold">Lucky Wheel</h2>
+            <p className="text-xs text-slate-400">
+              Spins available: {s.freeSpin ? "1 Free Spin" : `${s.paidSpins} Spins`}
+            </p>
+
+            <div className="relative mx-auto flex h-60 w-60 items-center justify-center">
+              <div className="absolute -top-2 z-10 text-amber-400 font-bold text-xl">▼</div>
+              <div
+                ref={wheelRef}
+                className="flex h-56 w-56 items-center justify-center rounded-full border-4 border-amber-400/50 bg-gradient-to-tr from-fuchsia-600/30 via-slate-900 to-cyan-500/30 shadow-xl"
+              >
+                <Sparkles className="h-12 w-12 text-amber-400" />
+              </div>
+            </div>
+
+            {wheelResult && (
+              <div className="rounded-xl bg-emerald-500/20 py-2 text-sm font-bold text-emerald-300">
+                Won: {wheelResult}
+              </div>
+            )}
+
+            <Button
+              onClick={spin}
+              disabled={spinning}
+              className="w-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-bold py-5"
+            >
+              <RotateCw className={`mr-2 h-4 w-4 ${spinning ? "animate-spin" : ""}`} />
+              {spinning ? "Spinning..." : "Spin Now"}
+            </Button>
+          </div>
+        )}
+
+        {screen === "rewards" && (
+          <RewardsHub state={s} refresh={refresh} initialTab={rewardTab} />
+        )}
+
+        {screen === "store" && (
+          <div className="space-y-3 pb-24">
+            <h2 className="text-xl font-bold">Stars Store</h2>
+
+            <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 p-4">
+              <div>
+                <div className="font-bold flex items-center gap-1.5">
+                  <RotateCw className="h-4 w-4 text-cyan-400" /> +1 Wheel Spin
+                </div>
+                <div className="text-xs text-slate-400">Spin to win up to 0.50 Stars</div>
+              </div>
+              <Button onClick={() => buyItem("spin", 0.2)} size="sm" className="bg-amber-400 text-slate-950 font-bold">
+                0.20 Stars
+              </Button>
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 p-4">
+              <div>
+                <div className="font-bold flex items-center gap-1.5">
+                  <Crown className="h-4 w-4 text-amber-400" /> VIP 2x Multiplier
+                </div>
+                <div className="text-xs text-slate-400">Earn 2x XP on every tap</div>
+              </div>
+              <Button onClick={() => buyItem("vip", 2)} disabled={s.vip} size="sm" className="bg-amber-400 text-slate-950 font-bold">
+                {s.vip ? "Active" : "2.00 Stars"}
+              </Button>
+            </div>
+
+            <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 p-4">
+              <div>
+                <div className="font-bold flex items-center gap-1.5">
+                  <Zap className="h-4 w-4 text-fuchsia-400" /> Permanent 3x Boost
+                </div>
+                <div className="text-xs text-slate-400">Maximum tap speed & XP</div>
+              </div>
+              <Button onClick={() => buyItem("boost", 5)} disabled={s.permanentBoost} size="sm" className="bg-amber-400 text-slate-950 font-bold">
+                {s.permanentBoost ? "Active" : "5.00 Stars"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <nav className="fixed bottom-0 left-0 right-0 border-t border-white/10 bg-[#090d16]/95 backdrop-blur">
+        <div className="mx-auto grid max-w-md grid-cols-4 py-2">
+          <Link to="/" className={`flex flex-col items-center gap-1 text-xs ${screen === "play" ? "text-cyan-400 font-bold" : "text-slate-400"}`}>
+            <Home className="h-5 w-5" /> Home
+          </Link>
+          <Link to="/wheel" className={`flex flex-col items-center gap-1 text-xs ${screen === "wheel" ? "text-cyan-400 font-bold" : "text-slate-400"}`}>
+            <RotateCw className="h-5 w-5" /> Wheel
+          </Link>
+          <Link to="/rewards" search={{ tab: "tasks" }} className={`flex flex-col items-center gap-1 text-xs ${screen === "rewards" ? "text-cyan-400 font-bold" : "text-slate-400"}`}>
+            <Trophy className="h-5 w-5" /> Rewards
+          </Link>
+          <Link to="/store" className={`flex flex-col items-center gap-1 text-xs ${screen === "store" ? "text-cyan-400 font-bold" : "text-slate-400"}`}>
+            <Store className="h-5 w-5" /> Store
+          </Link>
         </div>
-      </>}
-
-      {checked && !initData ? <p className="loading-copy">Open through Telegram to load your saved player profile.</p> : null}
-      <nav aria-label="Game navigation" className="bottom-nav">
-        <Link to="/" activeOptions={{ exact: true }} activeProps={{ className: "nav-item active" }} inactiveProps={{ className: "nav-item" }}><Home />Home</Link>
-        <Link to="/wheel" activeProps={{ className: "nav-item active" }} inactiveProps={{ className: "nav-item" }}><RotateCw />Wheel</Link>
-        <Link to="/rewards" search={{ tab: "referrals" }} activeProps={{ className: "nav-item active" }} inactiveProps={{ className: "nav-item" }}><Trophy />Rewards</Link>
-        <Link to="/store" activeProps={{ className: "nav-item active" }} inactiveProps={{ className: "nav-item" }}><Store />Store</Link>
       </nav>
-
-      {usdt ? <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) setUsdt(null); }}><section className="game-modal" role="dialog" aria-modal="true" aria-labelledby="usdt-title"><button className="modal-close" aria-label="Close USDT payment" onClick={() => setUsdt(null)}><X /></button><span className="card-kicker"><Wallet /> Manual payment review</span><h2 id="usdt-title">{usdt === "vip" ? "VIP Pass" : "Mega Pack"}</h2><p>Send exactly <strong>{STORE[usdt].usdt} USDT (TRC20)</strong>, then paste your transaction ID. Your item is credited after admin approval.</p><label>Payment wallet</label><div className="wallet-copy"><code>{USDT_WALLET}</code><button aria-label="Copy USDT wallet" onClick={() => { void navigator.clipboard.writeText(USDT_WALLET); setCopied(true); toast.success("Wallet copied"); window.setTimeout(() => setCopied(false), 1800); }}>{copied ? <Check /> : <Copy />}</button></div><label htmlFor="usdt-txid">64-character transaction ID</label><input id="usdt-txid" value={txid} onChange={(e) => setTxid(e.target.value)} placeholder="Paste TXID" autoCapitalize="off" /><Button className="neon-button" disabled={!/^[a-fA-F0-9]{64}$/.test(txid) || submit.isPending} onClick={() => { if (requireTelegram() && usdt) submit.mutate(usdt); }}>{submit.isPending ? "Submitting…" : `Submit ${STORE[usdt].usdt} USDT payment`}</Button></section></div> : null}
-    </main>
+    </div>
   );
 }

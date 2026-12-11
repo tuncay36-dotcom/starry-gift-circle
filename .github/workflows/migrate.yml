@@ -1,10 +1,18 @@
-name: Migrate DB
+name: Fix App
 on:
   workflow_dispatch:
 jobs:
-  migrate:
+  fix:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y postgresql-client
-      - run: for f in drizzle/migrations/*.sql; do psql "postgresql://postgres.romvmmfnotadjxwyrcij:810460Tu%23123@aws-1-eu-central-1.pooler.supabase.com:6543/postgres" -v ON_ERROR_STOP=1 -f "$f"; done
+      - run: |
+          grep -rl "64910" src/ | xargs -r sed -i 's/64910/64945/g'
+          printf 'VITE_SUPABASE_URL="https://supabase.co"\nVITE_SUPABASE_PUBLISHABLE_KEY="sb_publishable_hB9XnvRw3Xftvcbif4wNzg_a1WbeoJK"\nVITE_SUPABASE_ANON_KEY="sb_publishable_hB9XnvRw3Xftvcbif4wNzg_a1WbeoJK"\n' > .env
+          git config user.name "github-actions"
+          git config user.email "actions@github.com"
+          git add -A
+          git commit -m "Update Supabase env and AdsGram 64945" || exit 0
+          git push

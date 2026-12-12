@@ -156,7 +156,7 @@ export function RewardsHub({
     void refresh();
     setDestination("");
     toast.success("Withdrawal request saved!");
-  
+  }
   const appUrl = typeof window !== "undefined" ? window.location.origin : "";
   const refLink = "https://t.me" + encodeURIComponent(appUrl);
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Check, Clock3, Copy, ExternalLink, Flame, Gift,
-  Instagram, Megaphone, Music2, PlayCircle, Send,
+  Instagram, Megaphone, Music2, Send,
   Trophy, Users, Wallet, Youtube,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -14,10 +14,10 @@ import {
 export type RewardTab = "referrals" | "tasks" | "withdraw";
 
 function PlatformIcon({ platform }: { platform: LocalCampaign["platform"] }) {
-  if (platform === "youtube") return <Youtube className="w-5 h-5 text-red-400" />;
-  if (platform === "instagram") return <Instagram className="w-5 h-5 text-pink-400" />;
-  if (platform === "tiktok") return <Music2 className="w-5 h-5 text-cyan-400" />;
-  return <Send className="w-5 h-5 text-sky-400" />;
+  if (platform === "youtube") return <Youtube className="h-5 w-5 text-red-400" />;
+  if (platform === "instagram") return <Instagram className="h-5 w-5 text-pink-400" />;
+  if (platform === "tiktok") return <Music2 className="h-5 w-5 text-cyan-400" />;
+  return <Send className="h-5 w-5 text-sky-400" />;
 }
 
 export function RewardsHub({
@@ -30,7 +30,6 @@ export function RewardsHub({
 }) {
   const [tab, setTab] = useState<RewardTab>(initialTab);
   const [copied, setCopied] = useState(false);
-  const [adSeconds, setAdSeconds] = useState(0);
   const [timers, setTimers] = useState<Record<string, number>>({});
   const [readyToClaim, setReadyToClaim] = useState<Record<string, boolean>>({});
   const [promoteOpen, setPromoteOpen] = useState(false);
@@ -43,24 +42,6 @@ export function RewardsHub({
   const [destination, setDestination] = useState("");
 
   useEffect(() => { setTab(initialTab); }, [initialTab]);
-
-  useEffect(() => {
-    if (adSeconds <= 0) return;
-    const t = window.setTimeout(() => {
-      if (adSeconds === 1) {
-        const next = { ...s };
-        next.adsWatchedToday += 1;
-        next.balance = Number((next.balance + 0.05).toFixed(2));
-        next.xp += 25;
-        addHistory(next, "Watched Ad", 0.05);
-        saveLocalState(next);
-        void refresh();
-        toast.success("+0.05 Stars earned!");
-        setAdSeconds(0);
-      } else setAdSeconds((p) => p - 1);
-    }, 1000);
-    return () => window.clearTimeout(t);
-  }, [adSeconds, s, refresh]);
 
   useEffect(() => {
     const keys = Object.keys(timers).filter((k) => timers[k] > 0);
@@ -79,11 +60,6 @@ export function RewardsHub({
     }, 1000);
     return () => window.clearTimeout(t);
   }, [timers]);
-
-  function handleWatchAd() {
-    if (s.adsWatchedToday >= 20) return toast.error("Daily limit (20/20) reached!");
-    if (adSeconds === 0) setAdSeconds(5);
-  }
 
   function handleDailyCheckin() {
     if (s.checkedIn) return toast("Already claimed today!");
@@ -157,8 +133,16 @@ export function RewardsHub({
     setDestination("");
     toast.success("Withdrawal request saved!");
   }
+
   const appUrl = typeof window !== "undefined" ? window.location.origin : "";
-  const refLink = "https://t.me" + encodeURIComponent(appUrl);
+  const refLink = appUrl || "https://t.me";
+
+  function copyRef() {
+    navigator.clipboard?.writeText(refLink);
+    setCopied(true);
+    toast.success("Invite link copied!");
+    window.setTimeout(() => setCopied(false), 2000);
+  }
 
   return (
     <div className="space-y-4 pb-24">
@@ -169,7 +153,7 @@ export function RewardsHub({
             onClick={() => setTab(t)}
             className={`flex flex-col items-center gap-1 rounded-xl py-2.5 text-xs font-medium capitalize transition ${
               tab === t
-                ? "bg-gradient-to-r from-cyan-400 to-fuchsia-500 text-slate-950 font-semibold"
+                ? "bg-gradient-to-r from-cyan-400 to-fuchsia-500 font-semibold text-slate-950"
                 : "text-slate-400 hover:text-white"
             }`}
           >
@@ -180,6 +164,25 @@ export function RewardsHub({
           </button>
         ))}
       </div>
+
+      {tab === "referrals" && (
+        <div className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-4">
+          <div className="font-bold">Invite Friends & Earn</div>
+          <p className="text-xs text-slate-400">Share your link to invite players and earn bonus Stars.</p>
+          <div className="grid grid-cols-2 gap-2 pt-1">
+            <Button onClick={copyRef} variant="outline" className="border-white/15 bg-white/5 text-white">
+              {copied ? <Check className="mr-1.5 h-4 w-4 text-emerald-400" /> : <Copy className="mr-1.5 h-4 w-4" />}
+              {copied ? "Copied" : "Copy Link"}
+            </Button>
+            <Button
+              onClick={() => window.open(`https://t.me{encodeURIComponent(refLink)}`, "_blank")}
+              className="bg-cyan-400 font-bold text-slate-950"
+            >
+              Share
+            </Button>
+          </div>
+        </div>
+      )}
 
       {tab === "tasks" && (
         <div className="space-y-3">
@@ -193,50 +196,29 @@ export function RewardsHub({
                 <div className="text-lg font-bold">{s.streak} days</div>
               </div>
             </div>
-            <Button onClick={handleDailyCheckin} disabled={s.checkedIn} className="bg-amber-400 text-slate-950 font-semibold">
+            <Button onClick={handleDailyCheckin} disabled={s.checkedIn} className="bg-amber-400 font-semibold text-slate-950">
               <Gift className="mr-1.5 h-4 w-4" />
               {s.checkedIn ? "Claimed" : "Claim"}
             </Button>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-3">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-pink-500/20 text-pink-400">
-                <PlayCircle className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="font-semibold">Watch Ad & Earn</div>
-                <div className="text-xs text-amber-400">+0.05 Stars · {s.adsWatchedToday} / 20 today</div>
-              </div>
-            </div>
-            <Button
-              onClick={handleWatchAd}
-              disabled={adSeconds > 0 || s.adsWatchedToday >= 20}
-              className="w-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-semibold"
-            >
-              {adSeconds > 0 ? `Watching Ad (${adSeconds}s)...` : "Watch Ad & Earn"}
-            </Button>
-          </div>
-
           <Button
-            onClick={() => setPromoteOpen((v) => !v)}
-            className="w-full bg-gradient-to-r from-cyan-400 to-fuchsia-500 text-slate-950 font-bold py-5"
+            onClick={() => setPromoteOpen((p) => !p)}
+            className="w-full rounded-2xl bg-gradient-to-r from-cyan-400 to-fuchsia-500 py-5 font-bold text-slate-950"
           >
             <Megaphone className="mr-2 h-4 w-4" />
-            {promoteOpen ? "Close SMM Form" : "Advertise / Promote (TikTok, IG, YT)"}
+            Advertise / Promote (TikTok, IG, YT)
           </Button>
 
           {promoteOpen && (
-            <div className="rounded-2xl border border-cyan-500/30 bg-slate-900/90 p-4 space-y-3">
-              <div className="text-sm font-bold text-cyan-400">Add Followers / Subscribers</div>
+            <div className="space-y-3 rounded-2xl border border-white/15 bg-white/5 p-4">
               <div className="grid grid-cols-4 gap-1.5">
                 {(["tiktok", "instagram", "youtube", "telegram"] as const).map((p) => (
                   <button
                     key={p}
-                    type="button"
                     onClick={() => setPlatform(p)}
-                    className={`rounded-xl py-2 text-xs font-semibold capitalize border ${
-                      platform === p ? "border-cyan-400 bg-cyan-400/20 text-white" : "border-white/10 bg-white/5 text-slate-400"
+                    className={`rounded-lg py-1.5 text-xs font-bold capitalize ${
+                      platform === p ? "bg-amber-400 text-slate-950" : "bg-white/10 text-slate-300"
                     }`}
                   >
                     {p}
@@ -246,146 +228,17 @@ export function RewardsHub({
               <input
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="Task Title (e.g. Follow TikTok)"
-                className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white"
+                placeholder="Task title (optional)"
+                className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-xs text-white"
               />
               <input
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                placeholder="Profile or Channel URL (https://...)"
-                className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white"
+                placeholder="https://..."
+                className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-xs text-white"
               />
-              <div className="grid grid-cols-3 gap-2">
-                {[100, 500, 1000].map((cnt) => (
-                  <button
-                    key={cnt}
-                    type="button"
-                    onClick={() => setTargetClicks(cnt)}
-                    className={`rounded-xl py-2 text-xs font-semibold border ${
-                      targetClicks === cnt ? "border-fuchsia-400 bg-fuchsia-500/20 text-white" : "border-white/10 bg-white/5 text-slate-400"
-                    }`}
-                  >
-                    {cnt} Followers
-                  </button>
-                ))}
-              </div>
-              <Button onClick={handleCreateSmmCampaign} className="w-full bg-cyan-400 text-slate-950 font-bold">
-                Publish SMM Task
-              </Button>
-            </div>
-          )}
-
-          <div className="space-y-3">
-            {s.campaigns.map((task) => {
-              const done = s.completedCampaignIds.includes(task.id);
-              const secLeft = timers[task.id] ?? 0;
-              const canClaim = Boolean(readyToClaim[task.id]);
-
-              return (
-                <div key={task.id} className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-3">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
-                      <PlatformIcon platform={task.platform} />
-                    </div>
-                    <div className="flex-1">
-                      <div className="font-semibold text-sm">{task.title}</div>
-                      <div className="text-xs text-amber-400">
-                        +{task.reward.toFixed(2)} Stars · {task.completedClicks}/{task.targetClicks} done
-                      </div>
-                    </div>
-                  </div>
-
-                  {done ? (
-                    <Button disabled className="w-full bg-emerald-500/20 text-emerald-300">
-                      <Check className="mr-1.5 h-4 w-4" /> Completed
-                    </Button>
-                  ) : secLeft > 0 ? (
-                    <Button disabled className="w-full bg-white/10 text-amber-300">
-                      <Clock3 className="mr-1.5 h-4 w-4 animate-spin" /> Verifying ({secLeft}s)...
-                    </Button>
-                  ) : canClaim ? (
-                    <Button onClick={() => handleClaimSmmTask(task)} className="w-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-bold">
-                      <Gift className="mr-1.5 h-4 w-4" /> Claim +{task.reward.toFixed(2)} Stars
-                    </Button>
-                  ) : (
-                    <Button onClick={() => handleStartSmmTask(task)} variant="secondary" className="w-full bg-white/10 text-white">
-                      <ExternalLink className="mr-1.5 h-4 w-4" />
-                      {task.platform === "youtube" ? "Subscribe on YouTube" : task.platform === "tiktok" ? "Follow on TikTok" : "Follow / Open"}
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {tab === "referrals" && (
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-3">
-          <div className="font-bold">Invite Friends & Earn</div>
-          <p className="text-xs text-slate-400">Share your link to invite players.</p>
-          <div className="flex gap-2">
-            <Button
-              onClick={() => {
-                void navigator.clipboard.writeText(window.location.origin);
-                setCopied(true);
-                toast.success("Link copied!");
-                setTimeout(() => setCopied(false), 2000);
-              }}
-              className="flex-1 bg-white/10 text-white"
-            >
-              {copied ? <Check className="mr-1.5 h-4 w-4" /> : <Copy className="mr-1.5 h-4 w-4" />}
-              {copied ? "Copied" : "Copy Link"}
-            </Button>
-            <Button onClick={() => window.open(refLink, "_blank")} className="flex-1 bg-cyan-400 text-slate-950 font-semibold">
-              Share
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {tab === "withdraw" && (
-        <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-3">
-          <div className="flex justify-between items-center">
-            <span className="text-xs text-slate-400">Available Balance</span>
-            <span className="text-lg font-bold text-amber-400">{s.balance.toFixed(2)} Stars</span>
-          </div>
-          <div className="grid grid-cols-3 gap-2">
-            {([
-              { id: "usdt_ton", label: "USDT (TON)" },
-              { id: "usdt_trc20", label: "USDT (TRC20)" },
-              { id: "telegram_stars", label: "TG Stars" },
-            ] as const).map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setMethod(m.id)}
-                className={`rounded-xl py-2 text-xs font-semibold border ${
-                  method === m.id ? "border-cyan-400 bg-cyan-400/20 text-white" : "border-white/10 bg-white/5 text-slate-400"
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-          <input
-            type="number"
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-            placeholder="Amount (min 10 Stars)"
-            className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white"
-          />
-          <input
-            value={destination}
-            onChange={(e) => setDestination(e.target.value)}
-            placeholder="Wallet Address or @username"
-            className="w-full rounded-xl border border-white/10 bg-white/5 px-3 py-2.5 text-sm text-white"
-          />
-          <Button onClick={handleWithdraw} className="w-full bg-amber-400 text-slate-950 font-bold">
-            Request Withdrawal
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
+              <input
+                type="number"
+                value={targetClicks}
+                onChange={(e) => setTargetClicks(Number(e.target.value) || 100)}
+                placeholder="Target clicks"

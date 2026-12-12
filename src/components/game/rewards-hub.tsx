@@ -1,14 +1,12 @@
 import { useEffect, useState } from "react";
 import {
   Check, Clock3, Copy, ExternalLink, Flame, Gift,
-  Instagram, Megaphone, Music2, Send,
-  Trophy, Users, Wallet, Youtube,
+  Instagram, Megaphone, Music2, Send, Trophy, Users, Wallet, Youtube,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  addHistory, saveLocalState,
-  type LocalCampaign, type LocalGameState,
+  addHistory, saveLocalState, type LocalCampaign, type LocalGameState,
 } from "@/lib/local-engine";
 
 export type RewardTab = "referrals" | "tasks" | "withdraw";
@@ -36,7 +34,6 @@ export function RewardsHub({
   const [platform, setPlatform] = useState<LocalCampaign["platform"]>("tiktok");
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
-  const [targetClicks, setTargetClicks] = useState(100);
   const [amount, setAmount] = useState("10");
   const [method, setMethod] = useState<"usdt_ton" | "usdt_trc20" | "telegram_stars">("usdt_ton");
   const [destination, setDestination] = useState("");
@@ -104,7 +101,7 @@ export function RewardsHub({
       title: title.trim() || `Follow/Subscribe on ${platform.toUpperCase()}`,
       url: cleanUrl,
       reward: platform === "youtube" ? 0.5 : 0.25,
-      targetClicks,
+      targetClicks: 100,
       completedClicks: 0,
       status: "approved",
     };
@@ -134,8 +131,7 @@ export function RewardsHub({
     toast.success("Withdrawal request saved!");
   }
 
-  const appUrl = typeof window !== "undefined" ? window.location.origin : "";
-  const refLink = appUrl || "https://t.me";
+  const refLink = typeof window !== "undefined" ? window.location.origin : "https://t.me";
 
   function copyRef() {
     navigator.clipboard?.writeText(refLink);
@@ -151,10 +147,8 @@ export function RewardsHub({
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`flex flex-col items-center gap-1 rounded-xl py-2.5 text-xs font-medium capitalize transition ${
-              tab === t
-                ? "bg-gradient-to-r from-cyan-400 to-fuchsia-500 font-semibold text-slate-950"
-                : "text-slate-400 hover:text-white"
+            className={`flex flex-col items-center gap-1 rounded-xl py-2.5 text-xs font-semibold capitalize ${
+              tab === t ? "bg-gradient-to-r from-cyan-400 to-fuchsia-500 text-slate-950" : "text-slate-400"
             }`}
           >
             {t === "referrals" && <Users className="h-4 w-4" />}
@@ -168,16 +162,13 @@ export function RewardsHub({
       {tab === "referrals" && (
         <div className="space-y-3 rounded-2xl border border-white/10 bg-white/5 p-4">
           <div className="font-bold">Invite Friends & Earn</div>
-          <p className="text-xs text-slate-400">Share your link to invite players and earn bonus Stars.</p>
-          <div className="grid grid-cols-2 gap-2 pt-1">
+          <p className="text-xs text-slate-400">Share your link to invite players.</p>
+          <div className="grid grid-cols-2 gap-2">
             <Button onClick={copyRef} variant="outline" className="border-white/15 bg-white/5 text-white">
               {copied ? <Check className="mr-1.5 h-4 w-4 text-emerald-400" /> : <Copy className="mr-1.5 h-4 w-4" />}
               {copied ? "Copied" : "Copy Link"}
             </Button>
-            <Button
-              onClick={() => window.open(`https://t.me{encodeURIComponent(refLink)}`, "_blank")}
-              className="bg-cyan-400 font-bold text-slate-950"
-            >
+            <Button onClick={() => window.open(`https://t.me{encodeURIComponent(refLink)}`, "_blank")} className="bg-cyan-400 font-bold text-slate-950">
               Share
             </Button>
           </div>
@@ -202,43 +193,34 @@ export function RewardsHub({
             </Button>
           </div>
 
-          <Button
-            onClick={() => setPromoteOpen((p) => !p)}
-            className="w-full rounded-2xl bg-gradient-to-r from-cyan-400 to-fuchsia-500 py-5 font-bold text-slate-950"
-          >
+          <Button onClick={() => setPromoteOpen((p) => !p)} className="w-full rounded-2xl bg-gradient-to-r from-cyan-400 to-fuchsia-500 py-5 font-bold text-slate-950">
             <Megaphone className="mr-2 h-4 w-4" />
             Advertise / Promote (TikTok, IG, YT)
           </Button>
 
           {promoteOpen && (
-            <div className="space-y-3 rounded-2xl border border-white/15 bg-white/5 p-4">
+            <div className="space-y-2.5 rounded-2xl border border-white/15 bg-white/5 p-4">
               <div className="grid grid-cols-4 gap-1.5">
                 {(["tiktok", "instagram", "youtube", "telegram"] as const).map((p) => (
-                  <button
-                    key={p}
-                    onClick={() => setPlatform(p)}
-                    className={`rounded-lg py-1.5 text-xs font-bold capitalize ${
-                      platform === p ? "bg-amber-400 text-slate-950" : "bg-white/10 text-slate-300"
-                    }`}
-                  >
+                  <button key={p} onClick={() => setPlatform(p)} className={`rounded-lg py-1.5 text-xs font-bold capitalize ${platform === p ? "bg-amber-400 text-slate-950" : "bg-white/10 text-slate-300"}`}>
                     {p}
                   </button>
                 ))}
               </div>
-              <input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Task title (optional)"
-                className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-xs text-white"
-              />
-              <input
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://..."
-                className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-xs text-white"
-              />
-              <input
-                type="number"
-                value={targetClicks}
-                onChange={(e) => setTargetClicks(Number(e.target.value) || 100)}
-                placeholder="Target clicks"
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Task title" className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-xs text-white" />
+              <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://..." className="w-full rounded-xl border border-white/15 bg-black/30 px-3 py-2 text-xs text-white" />
+              <Button onClick={handleCreateSmmCampaign} className="w-full bg-amber-400 font-bold text-slate-950">Publish Task</Button>
+            </div>
+          )}
+
+          {s.campaigns.map((task) => {
+            const done = s.completedCampaignIds.includes(task.id);
+            const left = timers[task.id] || 0;
+            const ready = readyToClaim[task.id];
+            return (
+              <div key={task.id} className="space-y-2.5 rounded-2xl border border-white/10 bg-white/5 p-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10">
+                    <PlatformIcon platform={task.platform} />
+                  </div>
+                  <div>
